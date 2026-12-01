@@ -1,0 +1,276 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Track My Place Guide</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  --bg: #F5F4F9; --surface: #FFFFFF; --surface-2: #EFEDF6; --ink: #1D1A2C; --muted: #56526A; --line: #DCD8E6;
+  --accent: #4B2E83; --accent-ink: #FFFFFF; --accent-soft: #ECE7F7;
+  --ok: #1B6B36; --ok-bg: #E1F2E6; --warn: #8A4F00; --warn-bg: #FBEBCF; --crit: #A8231B; --crit-bg: #FAE0DD; --info: #1F4E8C; --info-bg: #E0EAF7;
+  --brand: #3A2D8F; --focus: #1F5FD1;
+  --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #110F18; --surface: #1A1724; --surface-2: #242031; --ink: #ECEAF4; --muted: #A8A3BC; --line: #332E45;
+    --accent: #B9A8F2; --accent-ink: #1A1233; --accent-soft: #2B2346;
+    --ok: #7BD293; --ok-bg: #16301E; --warn: #F0B866; --warn-bg: #3A2B10; --crit: #FF9E94; --crit-bg: #3F1B18; --info: #8DB8F2; --info-bg: #172A44;
+    --brand: #B8B0F5; --focus: #8DB8F2; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #110F18; --surface: #1A1724; --surface-2: #242031; --ink: #ECEAF4; --muted: #A8A3BC; --line: #332E45;
+  --accent: #B9A8F2; --accent-ink: #1A1233; --accent-soft: #2B2346;
+  --ok: #7BD293; --ok-bg: #16301E; --warn: #F0B866; --warn-bg: #3A2B10; --crit: #FF9E94; --crit-bg: #3F1B18; --info: #8DB8F2; --info-bg: #172A44;
+  --brand: #B8B0F5; --focus: #8DB8F2; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.6; padding: 0 16px 64px; }
+.wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2, h3 { margin: 0; line-height: 1.25; text-wrap: balance; }
+h1 { font-size: 1.8rem; } h2 { font-size: 1.35rem; } h3 { font-size: 1.05rem; }
+p { margin: 0; }
+a { color: var(--accent); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.banner { background: var(--warn-bg); color: var(--warn); font-size: 0.85rem; font-weight: 600; margin: 0 -16px; padding: 8px 16px; }
+.banner span { display: block; max-width: 880px; margin: 0 auto; }
+header { padding-top: 28px; display: flex; flex-direction: column; gap: 8px; }
+header .kicker { color: var(--brand); font-weight: 700; font-size: 0.9rem; letter-spacing: 0.02em; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 8px; }
+nav.toc a { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); text-decoration: none; color: var(--ink); }
+nav.toc a:hover { border-color: var(--accent); }
+section.part { display: flex; flex-direction: column; gap: 18px; scroll-margin-top: 16px; }
+.part-head { display: flex; flex-direction: column; gap: 6px; border-top: 2px solid var(--line); padding-top: 24px; }
+.who { display: inline-flex; width: fit-content; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; background: var(--accent-soft); color: var(--accent); }
+.who.co { background: var(--info-bg); color: var(--info); }
+ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; display: flex; flex-direction: column; gap: 14px; }
+ol.steps > li { counter-increment: s; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; }
+ol.steps > li::before { content: counter(s); width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; display: grid; place-items: center; }
+ol.steps > li > div { display: flex; flex-direction: column; gap: 4px; padding-top: 3px; }
+.ui { font-weight: 700; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
+/* static screen mock-ups */
+figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+figcaption { font-size: 0.88rem; color: var(--muted); }
+.screen { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+.screen .bar { display: flex; gap: 6px; align-items: center; padding: 8px 12px; background: var(--surface-2); border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); overflow-wrap: anywhere; }
+.screen .bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
+.screen .body { padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: 0.92rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs span { padding: 5px 12px; border-radius: 8px; border: 1.5px solid var(--line); font-weight: 600; font-size: 0.85rem; }
+.tabs span.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 -3px 0 var(--accent); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.fld { display: flex; flex-direction: column; gap: 4px; position: relative; }
+.fld b { font-size: 0.85rem; }
+.fake { min-height: 40px; border: 1.5px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface); }
+.fake.tall { min-height: 64px; }
+.fake.ph { color: var(--muted); }
+.btn { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 14px; border-radius: 8px; border: 1.5px solid var(--line); font-weight: 600; font-size: 0.88rem; background: var(--surface); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ok { background: var(--ok-bg); color: var(--ok); } .warn { background: var(--warn-bg); color: var(--warn); } .info { background: var(--info-bg); color: var(--info); } .neutral { background: var(--surface-2); color: var(--muted); }
+.pill { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1.5px solid var(--line); border-radius: 999px; font-size: 0.85rem; }
+.pill::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.pill.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.pill.on::before { border: 4px solid var(--accent); }
+.num { position: absolute; top: -10px; right: -6px; width: 24px; height: 24px; border-radius: 50%; background: var(--brand); color: #fff; font-size: 0.78rem; font-weight: 700; display: grid; place-items: center; }
+.rel { position: relative; }
+.success { background: var(--ok-bg); color: var(--ok); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+.tw { overflow-x: auto; }
+.tw table { min-width: 560px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--surface-2); }
+.link { font-family: var(--font-mono); font-size: 0.8rem; background: var(--surface-2); border-radius: 6px; padding: 6px 10px; overflow-wrap: anywhere; }
+.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.flow li { background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 0.88rem; display: flex; flex-direction: column; gap: 2px; }
+.flow li b { font-size: 0.95rem; }
+.callout { background: var(--surface); border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+.callout ul { margin: 0; padding-left: 20px; }
+.go { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); text-decoration: none; width: fit-content; }
+footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+
+<div class="banner"><span>Prototype V2 guide. Demo data and fictional companies. Not an official HTU system.</span></div>
+<div class="wrap">
+  <header>
+    <span class="kicker">Track My Place · How-to guide</span>
+    <h1>Adding opportunities and weekly company reports</h1>
+    <p class="muted">Two short walk-throughs for the Office of Industry Partnerships (OIP): how an offer gets into the system, and how a company reports on a placed student every week.</p>
+    <nav class="toc" aria-label="On this page"><a href="#add">1. Add an opportunity</a><a href="#reports">2. Weekly company reports</a><a href="#about">About this prototype</a><a href="index.html#oip">Open the app</a></nav>
+  </header>
+
+  <!-- ============ PART 1 ============ -->
+  <section class="part" id="add" aria-labelledby="add-h">
+    <div class="part-head">
+      <span class="who">Done by the OIP</span>
+      <h2 id="add-h">1. Add an opportunity</h2>
+      <p class="muted">Companies send offers to the OIP by phone, email or a visit. The OIP enters them into Track My Place. Companies cannot post offers themselves, so the OIP stays in control of what students see.</p>
+    </div>
+
+    <ol class="steps">
+      <li><div><h3>Open the Add opportunity panel</h3><p>Sign in as <span class="ui">OIP staff</span> and choose your department (or use a coordinator demo account), then open the <span class="ui">Opportunities</span> tab in the top bar. A coordinator can only add opportunities in their own department’s fields. Press <span class="ui">+ Add opportunity</span> at the top right. A panel slides in from the side.</p></div></li>
+      <li><div><h3>Fill in the form</h3><p>Enter the company name, the role and the scope (the field it belongs to). Set how many openings the company has. Add any notes you want to remember. Only the OIP sees the notes.</p></div></li>
+      <li><div><h3>Press “Add to the open pool”</h3><p>If something required is missing, the form tells you what. Otherwise you see a green confirmation and the form clears, so you can add the next one. Press <span class="ui">Close</span> (or Esc) when you are done.</p></div></li>
+      <li><div><h3>Assign it to a student</h3><p>The opportunity now sits in the <span class="ui">Open</span> column of the Opportunities board. Pick a student from its list and press <span class="ui">Assign</span>. The card moves along the board as it goes through Interviewing, Offer made and Placed. Prefer rows? Switch to <span class="ui">Table</span> at the top right. Assigned the wrong student? Press <span class="ui">Undo</span> in the message at the bottom of the screen. The list only shows students whose scope matches, who are not placed and who hold fewer than 3 opportunities. The next in queue is listed first. Tip: the Overview’s To do list shows searching students with a <span class="ui">Find a match</span> button.</p></div></li>
+    </ol>
+
+    <figure>
+      <div class="screen" aria-hidden="true">
+        <div class="bar"><i></i><i></i><i></i>&nbsp;Track My Place · OIP · Opportunities</div>
+        <div class="body">
+          <div class="row" style="justify-content:space-between"><b style="font-size:1.05rem">Opportunities</b><span class="btn primary rel">+ Add opportunity<em class="num">1</em></span></div>
+          <div style="border:1.5px solid var(--accent);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px">
+          <div class="row" style="justify-content:space-between"><b>Add an opportunity</b><span class="btn">Close</span></div>
+          <div class="grid rel">
+            <div class="fld"><b>Company name *</b><div class="fake">Irbid Robotics</div><em class="num">2</em></div>
+            <div class="fld"><b>Role *</b><div class="fake">Automation trainee</div></div>
+            <div class="fld"><b>Scope or field *</b><div class="fake">Mechanical ▾</div></div>
+            <div class="fld"><b>Number of openings *</b><div class="fake">2</div></div>
+          </div>
+          <div class="fld"><b>Notes (OIP only, optional)</b><div class="fake tall">Called by HR on Monday. Starts in January.</div></div>
+          <div class="row rel"><span class="btn primary">Add to the open pool</span><span class="btn">Clear form</span><em class="num" style="position:static">3</em></div>
+          </div>
+        </div>
+      </div>
+      <figcaption>The Add opportunity panel, opened from the button at the top right. The numbers match the steps above.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="screen" aria-hidden="true">
+        <div class="bar"><i></i><i></i><i></i>&nbsp;After pressing “Add to the open pool”</div>
+        <div class="body">
+          <div class="success"><b>Added 2 openings at Irbid Robotics</b><span>Automation trainee · Mechanical. It is now in the open pool, and students in that scope can see it. Next, assign it to a student.</span><div class="row"><span class="btn">See open opportunities</span></div></div>
+          <div class="tw"><table><thead><tr><th>Company and role</th><th>Scope</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody><tr><td><b>Irbid Robotics</b><br><span class="muted">Automation trainee</span></td><td>Mechanical</td><td><span class="chip warn">Open</span></td><td class="rel"><div class="row"><span class="fake" style="min-height:34px;padding:4px 8px">Yazan Odeh (next in queue) ▾</span><span class="btn primary">Assign</span></div><em class="num">4</em></td></tr></tbody></table></div>
+          <span class="muted" style="font-size:0.85rem">Shown here in Table view. On the Board, the same card sits in the Open column with the same Assign list.</span>
+        </div>
+      </div>
+      <figcaption>The confirmation in the panel, then the new opening on the Opportunities page, ready to assign.</figcaption>
+    </figure>
+
+    <div class="callout"><b>What happens after you assign it</b>
+      <ol class="flow" aria-label="What happens next">
+        <li><b>Interview</b><span class="muted">The student interviews with the company.</span></li>
+        <li><b>Company replies</b><span class="muted">The OIP records the answer on the Company replies tab. It is overdue after 14 days.</span></li>
+        <li><b>7 days to decide</b><span class="muted">If the company accepts, the student has 7 days to accept or release.</span></li>
+        <li><b>Placed</b><span class="muted">Other opportunities return to the pool, and weekly reports begin.</span></li>
+      </ol>
+    </div>
+    <a class="go" href="index.html#oip/add">Try it: open the Add opportunity panel</a>
+  </section>
+
+  <!-- ============ PART 2 ============ -->
+  <section class="part" id="reports" aria-labelledby="rep-h">
+    <div class="part-head">
+      <span class="who">OIP and the company</span>
+      <h2 id="rep-h">2. Weekly company reports</h2>
+      <p class="muted">While a student is on placement, the company sends the OIP a short report every week. This gives the OIP a running record during the placement instead of hearing about it only at the end. Companies need no account, and students do not see these reports.</p>
+    </div>
+
+    <h3>Step A · The OIP sends the link <span class="who" style="margin-left:6px">OIP</span></h3>
+    <ol class="steps">
+      <li><div><p>When a student accepts an offer, the system creates a private report link for that placement.</p></div></li>
+      <li><div><p>Signed in as OIP staff, open the <span class="ui">Weekly reports</span> tab in the top bar. Each placed student has a row. Press <span class="ui">Copy link</span>. (Missing reports also show on the Overview’s To do list with a <span class="ui">Copy report link</span> button.)</p></div></li>
+      <li><div><p>Send the link to the student’s supervisor at the company by email or WhatsApp. They use the same link every week.</p></div></li>
+    </ol>
+    <figure>
+      <div class="screen" aria-hidden="true">
+        <div class="bar"><i></i><i></i><i></i>&nbsp;Track My Place · OIP · Weekly reports</div>
+        <div class="body">
+          <div class="tw"><table><thead><tr><th>Student</th><th>Company and role</th><th>Week</th><th>This week</th><th>Report link</th></tr></thead>
+            <tbody><tr><td><b>Khaled Amr</b></td><td>Citadel Builders<br><span class="muted">Site engineering trainee</span></td><td>Week 2</td><td><span class="chip warn">Not in yet</span></td><td class="rel"><div class="row"><span class="btn">Copy link</span><span class="btn primary">Open company screen (demo)</span></div><em class="num">2</em></td></tr></tbody></table></div>
+          <div class="link">…/index.html#report/cb6-k2q9xa</div>
+        </div>
+      </div>
+      <figcaption>The Weekly reports page. A label shows whether this week’s report is in yet.</figcaption>
+    </figure>
+
+    <h3>Step B · The company fills in the report <span class="who co" style="margin-left:6px">Company</span></h3>
+    <ol class="steps">
+      <li><div><p>The supervisor opens the link. It shows only this one student, with no login and no other students or offers.</p></div></li>
+      <li><div><p>They answer three quick questions (attendance, tasks completed, a 1–5 rating) and can add a note.</p></div></li>
+      <li><div><p>They press <span class="ui">Send week 2 report</span>. A thank-you message confirms it was sent and says when the next one is due.</p></div></li>
+    </ol>
+    <figure>
+      <div class="screen" aria-hidden="true">
+        <div class="bar"><i></i><i></i><i></i>&nbsp;…/index.html#report/cb6-k2q9xa</div>
+        <div class="body">
+          <span class="muted">Citadel Builders · report for the university’s placement office</span>
+          <b style="font-size:1.05rem">Weekly report for Khaled Amr</b>
+          <span class="muted">Site engineering trainee · Week 2 of the placement (Fri 13 Nov to Thu 19 Nov)</span>
+          <div class="fld rel"><b>Attendance this week *</b><div class="row"><span class="pill on">Attended every day</span><span class="pill">Missed 1 or 2 days</span><span class="pill">Missed 3 or more days</span></div><em class="num">2</em></div>
+          <div class="fld"><b>Tasks completed *</b><div class="row"><span class="pill">All planned tasks</span><span class="pill on">Most tasks</span><span class="pill">Some tasks</span><span class="pill">Few or none</span></div></div>
+          <div class="fld"><b>Overall rating this week *</b><div class="row"><span class="pill">1 · Poor</span><span class="pill">2</span><span class="pill">3</span><span class="pill">4 · Good</span><span class="pill on">5 · Excellent</span></div></div>
+          <div class="fld"><b>Note for the OIP (optional)</b><div class="fake tall">Great week on site. Led the morning safety check.</div></div>
+          <div class="row rel"><span class="btn primary">Send week 2 report</span><em class="num" style="position:static">3</em></div>
+        </div>
+      </div>
+      <figcaption>The company’s screen. This is all the company ever sees.</figcaption>
+    </figure>
+
+    <h3>Step C · The OIP reads the report <span class="who" style="margin-left:6px">OIP</span></h3>
+    <ol class="steps">
+      <li><div><p>The report appears straight away under <span class="ui">Weekly reports</span> (in “Latest reports”), and the row changes to <span class="chip ok">Received</span>.</p></div></li>
+      <li><div><p>It is also added to the student’s activity log. Click the student’s name to see every week’s report in one place.</p></div></li>
+      <li><div><p>On the <span class="ui">Overview</span>, the <span class="ui">Weekly reports not in yet</span> card (and the number next to the Weekly reports tab) shows how many placed students are missing this week’s report, so the OIP knows whom to chase.</p></div></li>
+    </ol>
+    <figure>
+      <div class="screen" aria-hidden="true">
+        <div class="bar"><i></i><i></i><i></i>&nbsp;Track My Place · OIP · Weekly reports · Latest reports</div>
+        <div class="body">
+          <div><span class="muted" style="font-family:var(--font-mono);font-size:0.8rem">Mon, 16 Nov 2026 · week 2</span><br><b>Khaled Amr</b> <span class="muted">at Citadel Builders</span></div>
+          <div class="row"><span class="chip ok">Attended every day</span><span class="chip neutral">Tasks: Most tasks</span><span class="chip ok">Rating 5 of 5</span></div>
+          <p>Great week on site. Led the morning safety check.</p>
+        </div>
+      </div>
+      <figcaption>What the OIP sees once the company sends the report.</figcaption>
+    </figure>
+
+    <div class="callout"><b>Good to know</b>
+      <ul>
+        <li>One report per student per week. Weeks count from the day the student accepted the offer.</li>
+        <li>The link only works while the student is placed. An old or mistyped link shows a “not valid” message.</li>
+        <li>In this prototype, <span class="ui">Open company screen (demo)</span> lets you play the company on the same computer. In real use the company opens the link it was sent.</li>
+      </ul>
+    </div>
+    <a class="go" href="index.html#oip/reports">Try it: open the Weekly reports page</a>
+  </section>
+
+  <!-- ============ ABOUT ============ -->
+  <section class="part" id="about" aria-labelledby="about-h">
+    <div class="part-head">
+      <h2 id="about-h">About this prototype</h2>
+    </div>
+    <div class="callout"><b>What Prototype V2 shows</b>
+      <ul>
+        <li>HTU’s rules, enforced by the system: the 3-opportunity limit, the 7-day decision window, automatic release, the rejection-priority queue, and overdue flags after 14 days.</li>
+        <li>A demo sign-in page for students and OIP staff, with sign-out. The company report link works without signing in.</li>
+        <li>An OIP Overview with what needs attention today and a To do list with one-click actions.</li>
+        <li>An Add opportunity panel for offers the OIP receives from companies. Companies cannot post themselves.</li>
+        <li>A pipeline board that shows every opportunity moving from Open to Placed, with a table view for filtering.</li>
+        <li>Undo for one-click actions such as assigning, recording a company’s answer or returning an opportunity to the pool.</li>
+        <li>Search for any student or company from the top bar, and a student page that shows the next action.</li>
+        <li>Three departments (Computing &amp; Informatics, Engineering Technology, Built Environment Technology). Each OIP coordinator sees only their department’s students and offers; the OIP manager sees all. Students only see offers and fields from their own department.</li>
+        <li>A page for each opportunity, with its details, the student, the right actions and its full history. Click a company name anywhere to open it.</li>
+        <li>A Back button on every page, a light/dark mode switch, and slogans: “Know where you stand” for students and “From spreadsheets to one source of truth” for the OIP.</li>
+        <li>A narrow company screen, opened from a per-student link, used only for a weekly report.</li>
+        <li>A student Home page that shows the next step, plus the open pool, preferred scope, history and updates.</li>
+        <li>Full logs per student, private OIP notes, filters and CSV export.</li>
+      </ul>
+    </div>
+    <div class="callout"><b>What it does not do yet</b>
+      <ul>
+        <li>No real login: the sign-in page is a demo. Any email and password work, passwords are never stored, and demo accounts (and “Switch account” in the demo controls) let you change user quickly. No real HTU data and no emails. Companies and students are fictional. Demo changes are saved only in your own browser; “Reset demo data” clears them.</li>
+        <li>No payments or plan upgrades. No links to job sites or partner platforms.</li>
+        <li>No company portal beyond the weekly report screen.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>Track My Place · Prototype V2 · Team 4×4, HTU Entrepreneurship Bootcamp. <a href="index.html">Back to the app</a></footer>
+</div>

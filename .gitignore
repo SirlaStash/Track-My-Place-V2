@@ -1,0 +1,8 @@
+# local tooling and settings
+.claude/
+
+# V1 already lives in its own repo (Track-My-Place)
+v1/
+
+# internal team brief, not for the public site
+TRACK_MY_PLACE_V2_BRIEF.md

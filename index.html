@@ -1,0 +1,1584 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Track My Place</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 130'%3E%3Cpath d='M26 66V96C26 112 118 112 118 96V66L72 86Z' fill='%231E1750'/%3E%3Cpolygon points='72,6 144,40 72,74 0,40' fill='%233A2D8F'/%3E%3Cpath d='M130 46V92' stroke='%23F5A623' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='130' cy='100' r='11' fill='%23F5A623'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: app shell. Left sidebar (brand, role switch, section nav, demo controls), main work area with one page at a time.
+   Below 860px the sidebar becomes a top block with a horizontally scrolling nav. */
+:root {
+  --bg: #F5F4F9; --surface: #FFFFFF; --surface-2: #EFEDF6; --side: #FBFAFD;
+  --ink: #1D1A2C; --muted: #56526A; --line: #DCD8E6;
+  --accent: #4B2E83; --accent-ink: #FFFFFF; --accent-soft: #ECE7F7; --accent-text: #3D2470;
+  --ok: #1B6B36;   --ok-bg: #E1F2E6;
+  --warn: #8A4F00; --warn-bg: #FBEBCF;
+  --crit: #A8231B; --crit-bg: #FAE0DD;
+  --info: #1F4E8C; --info-bg: #E0EAF7;
+  --focus: #1F5FD1;
+  --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #110F18; --surface: #1A1724; --surface-2: #242031; --side: #15121E;
+    --ink: #ECEAF4; --muted: #A8A3BC; --line: #332E45;
+    --accent: #B9A8F2; --accent-ink: #1A1233; --accent-soft: #2B2346; --accent-text: #D4C9FA;
+    --ok: #7BD293; --ok-bg: #16301E; --warn: #F0B866; --warn-bg: #3A2B10;
+    --crit: #FF9E94; --crit-bg: #3F1B18; --info: #8DB8F2; --info-bg: #172A44; --focus: #8DB8F2;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #110F18; --surface: #1A1724; --surface-2: #242031; --side: #15121E;
+  --ink: #ECEAF4; --muted: #A8A3BC; --line: #332E45;
+  --accent: #B9A8F2; --accent-ink: #1A1233; --accent-soft: #2B2346; --accent-text: #D4C9FA;
+  --ok: #7BD293; --ok-bg: #16301E; --warn: #F0B866; --warn-bg: #3A2B10;
+  --crit: #FF9E94; --crit-bg: #3F1B18; --info: #8DB8F2; --info-bg: #172A44; --focus: #8DB8F2;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+h1, h2, h3 { margin: 0; line-height: 1.25; text-wrap: balance; }
+h1 { font-size: 1.6rem; font-weight: 700; }
+h2 { font-size: 1.15rem; font-weight: 650; }
+h3 { font-size: 1rem; font-weight: 650; }
+p { margin: 0; }
+a { color: var(--accent-text); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--font-mono); font-size: 0.88rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 8px; top: -60px; background: var(--surface); color: var(--ink); padding: 8px 12px; border: 2px solid var(--focus); border-radius: 6px; z-index: 60; }
+.skip:focus { top: 8px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- shell: two-row top bar (brand + tools, then page tabs) ---------- */
+.shell { min-height: 100vh; }
+.topbar { position: sticky; top: 0; z-index: 30; background: var(--side); border-bottom: 1px solid var(--line); }
+.tb-row { max-width: 1200px; margin: 0 auto; padding: 10px 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px 16px; }
+.tb-tools { justify-self: end; display: flex; align-items: center; gap: 8px; }
+.tb-navrow { max-width: 1200px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 12px; }
+.tb-nav { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: thin; }
+.btn.icon { width: 40px; height: 40px; min-height: 40px; padding: 0; display: inline-grid; place-items: center; }
+.brand .proto-line { font-size: 0.72rem; font-weight: 600; color: var(--warn); background: var(--warn-bg); border-radius: 6px; padding: 1px 7px; width: fit-content; margin-top: 4px; }
+.profile { position: relative; }
+.profile summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 3px 12px 3px 3px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); font-weight: 600; font-size: 0.9rem; }
+.profile summary::-webkit-details-marker { display: none; }
+.profile[open] summary { border-color: var(--accent); background: var(--accent-soft); }
+.profile .chev { width: 16px; height: 16px; transition: transform 0.15s; }
+.profile[open] .chev { transform: rotate(180deg); }
+.profile .pmenu { position: absolute; right: 0; top: calc(100% + 6px); width: 280px; z-index: 35; display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.16); }
+.profile .pmenu .who { display: flex; gap: 10px; align-items: center; }
+.profile .pmenu small { display: block; color: var(--muted); font-size: 0.8rem; }
+.profile .pmenu .btn { width: 100%; }
+.tb-demo { justify-self: center; }
+.tb-demo .demo-body { right: auto; left: 50%; transform: translateX(-50%); }
+.tb-demo summary { border-radius: 999px; }
+.tb-nav button { display: inline-flex; align-items: center; gap: 8px; flex: none; white-space: nowrap; font: inherit; font-weight: 600; color: var(--muted); background: transparent; border: 0; padding: 10px 12px; min-height: 46px; cursor: pointer; border-radius: 8px 8px 0 0; }
+.tb-nav button:hover { color: var(--ink); background: var(--surface-2); }
+.tb-nav button[aria-current="page"] { color: var(--accent-text); box-shadow: inset 0 -3px 0 var(--accent); }
+.iconbtn { display: inline-flex; align-items: center; gap: 8px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 4px; }
+.brand .logo { width: 44px; height: auto; flex: none; }
+.brand .logo .cap-base { fill: #1E1750; } .brand .logo .cap-top { fill: #3A2D8F; } .brand .logo .tick { stroke: #1E1750; }
+.brand .txt { display: flex; flex-direction: column; min-width: 0; }
+.brand .name { font-weight: 700; font-size: 1.1rem; line-height: 1.2; }
+.brand .p2 { color: #3A2D8F; }
+.brand small { color: var(--muted); font-size: 0.78rem; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .brand .logo .cap-base { fill: #8F86E0; } :root:not([data-theme="light"]) .brand .logo .cap-top { fill: #B8B0F5; } :root:not([data-theme="light"]) .brand .p2 { color: #B8B0F5; } }
+:root[data-theme="dark"] .brand .logo .cap-base { fill: #8F86E0; } :root[data-theme="dark"] .brand .logo .cap-top { fill: #B8B0F5; } :root[data-theme="dark"] .brand .p2 { color: #B8B0F5; }
+.seg { display: flex; background: var(--surface-2); border-radius: 10px; padding: 3px; gap: 3px; }
+.seg button { flex: 1 1 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 8px 10px; min-height: 40px; border-radius: 8px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+.badge { display: inline-block; min-width: 22px; padding: 0 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 0.76rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.6; }
+.badge.info { background: var(--info-bg); color: var(--info); }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+.badge.crit { background: var(--crit-bg); color: var(--crit); }
+.demo { position: relative; }
+.demo summary { list-style: none; cursor: pointer; font-size: 0.85rem; font-weight: 600; min-height: 40px; padding: 6px 12px; border: 1.5px dashed var(--line); border-radius: 8px; background: var(--surface); display: flex; align-items: center; gap: 6px; }
+.demo summary::-webkit-details-marker { display: none; }
+.demo .demo-body { position: absolute; right: 0; top: calc(100% + 6px); width: 250px; z-index: 35; display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.16); }
+.demo .demo-body .btn, .demo .demo-body select { width: 100%; }
+.side-link { font-weight: 600; font-size: 0.9rem; padding: 6px 4px; min-height: 40px; display: inline-flex; align-items: center; }
+
+.main { min-width: 0; padding: 0 24px 64px; }
+.main-inner { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+.backbtn { align-self: flex-start; margin-bottom: -10px; }
+.proto { font-size: 0.8rem; font-weight: 600; color: var(--warn); background: var(--warn-bg); padding: 5px 12px; border-radius: 0 0 8px 8px; width: fit-content; max-width: 100%; }
+.pagehead { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; justify-content: space-between; padding-top: 8px; }
+.pagehead .ph-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 70ch; }
+.kicker { font-size: 0.8rem; font-weight: 700; color: var(--accent-text); }
+.sec { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+
+/* ---------- common parts ---------- */
+.btn { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.small { padding: 6px 12px; font-size: 0.9rem; }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--accent-text); }
+select, input[type="search"], input[type="text"], input[type="number"], input[type="email"], input[type="password"], textarea { font: inherit; min-height: 44px; padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); max-width: 100%; min-width: 0; }
+textarea { min-height: 88px; resize: vertical; width: 100%; }
+label { font-weight: 600; font-size: 0.9rem; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.grid-2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.chip-ok { background: var(--ok-bg); color: var(--ok); }
+.chip-warn { background: var(--warn-bg); color: var(--warn); }
+.chip-crit { background: var(--crit-bg); color: var(--crit); }
+.chip-info { background: var(--info-bg); color: var(--info); }
+.chip-neutral { background: var(--surface-2); color: var(--muted); }
+.empty { border: 1.5px dashed var(--line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); }
+.success { background: var(--ok-bg); color: var(--ok); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.success strong { font-size: 1.05rem; }
+.err { color: var(--crit); font-weight: 600; font-size: 0.92rem; }
+.req { color: var(--crit); }
+
+/* overview */
+.attn { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.attn button { font: inherit; text-align: left; cursor: pointer; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 2px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); min-height: 44px; }
+.attn button:hover { border-color: var(--accent); }
+.attn .n { font-size: 2rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.attn .l { font-weight: 600; }
+.attn .s { font-size: 0.85rem; color: var(--muted); }
+.attn .t-crit { background: var(--crit-bg); border-color: transparent; color: var(--crit); }
+.attn .t-warn { background: var(--warn-bg); border-color: transparent; color: var(--warn); }
+.attn .t-crit .s, .attn .t-warn .s { color: inherit; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.tile .n { font-size: 1.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tile .l { font-size: 0.85rem; color: var(--muted); }
+.tile.alert { border-color: var(--crit); } .tile.alert .n { color: var(--crit); }
+button.tile { font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+button.tile:hover { border-color: var(--accent); }
+button.tile .l::after { content: " \2192"; }
+.todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.todo li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 10px 0 10px 14px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--line); }
+.todo li:last-child { border-bottom: 0; }
+.todo li.t-crit { border-left-color: var(--crit); }
+.todo li.t-warn { border-left-color: var(--warn); }
+.todo li.t-info { border-left-color: var(--info); }
+.todo li > span { flex: 1 1 280px; min-width: 0; }
+
+/* student */
+.next { border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; border: 1.5px solid var(--accent); background: var(--accent-soft); }
+.next .k { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); }
+.next strong { font-size: 1.15rem; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.steps li { border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; font-weight: 600; background: var(--surface); }
+.steps li small { font-weight: 500; color: var(--muted); }
+.steps li.done { background: var(--ok-bg); border-color: transparent; }
+.steps li.current { border-color: var(--accent); background: var(--accent-soft); }
+.scopes { display: flex; flex-wrap: wrap; gap: 8px; }
+.scopes button { font: inherit; font-weight: 500; min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.scopes button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.offer { border: 1.5px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); }
+.offer .head { display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: space-between; align-items: flex-start; }
+.offer .co { font-weight: 700; font-size: 1.05rem; }
+.confirm { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; border: 1.5px solid var(--accent); }
+.notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.notes li { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; font-size: 0.93rem; }
+.notes li.warn { border-left-color: var(--warn); }
+.notes time { display: block; color: var(--muted); font-size: 0.8rem; font-family: var(--font-mono); }
+.log li { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.rules { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 0.93rem; }
+.pool { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.pool li { border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; align-items: center; background: var(--surface); }
+.pool li.match { border-color: var(--accent); background: var(--accent-soft); }
+.pool .co { font-weight: 700; }
+
+/* tables and filters */
+.filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.fld { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.link.inline { min-height: 0; padding: 0; font-weight: 700; }
+.link { font: inherit; font-weight: 700; color: var(--accent-text); background: none; border: 0; padding: 6px 0; min-height: 44px; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 0.92rem; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--surface-2); font-weight: 650; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { font-variant-numeric: tabular-nums; }
+.linkbox { font-family: var(--font-mono); font-size: 0.85rem; background: var(--surface-2); border-radius: 8px; padding: 8px 12px; overflow-wrap: anywhere; }
+
+/* forms */
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px 16px; }
+.form .full { grid-column: 1 / -1; }
+.form input, .form select { width: 100%; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+legend { font-weight: 600; font-size: 0.9rem; padding: 0; margin-bottom: 6px; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 999px; font-weight: 500; cursor: pointer; background: var(--surface); }
+.choices label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.choices input { accent-color: var(--accent); margin: 0; }
+
+/* drawer (side panel) */
+.scrim { position: fixed; inset: 0; background: rgba(20, 14, 40, 0.45); z-index: 40; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100%); background: var(--bg); z-index: 41; overflow-y: auto; padding: 22px 22px 32px; display: flex; flex-direction: column; gap: 16px; box-shadow: -8px 0 28px rgba(0,0,0,0.22); }
+.drawer .dhead { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+
+/* demo sign-in */
+.login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.login-card { width: min(440px, 100%); gap: 16px; padding: 28px; }
+.login-card input { width: 100%; }
+.login-card .btn.primary { width: 100%; }
+.divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.85rem; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.demo-acc { display: flex; flex-direction: column; gap: 8px; }
+.demo-acc button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
+.demo-acc small { display: block; color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+.login-note { font-size: 0.85rem; color: var(--warn); background: var(--warn-bg); border-radius: 8px; padding: 10px 12px; }
+.account { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.account .a-txt { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.account .a-txt strong { font-size: 0.88rem; }
+.account .a-txt small { color: var(--muted); font-size: 0.75rem; }
+.login-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+
+/* offer detail page */
+.od-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 0.93rem; }
+.facts dt { color: var(--muted); font-weight: 600; }
+.facts dd { margin: 0; }
+
+/* company report screen */
+.solo { max-width: 760px; margin: 0 auto; padding: 0 16px 48px; display: flex; flex-direction: column; gap: 20px; }
+.solo-head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding-top: 20px; }
+
+#status { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 50; display: flex; justify-content: center; pointer-events: none; }
+#toastBox { display: flex; align-items: center; gap: 14px; background: var(--ink); color: var(--bg); padding: 10px 12px 10px 18px; border-radius: 10px; font-weight: 600; max-width: 640px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); pointer-events: auto; }
+#toastBox[hidden] { display: none; }
+#undoBtn { font: inherit; font-weight: 700; color: var(--bg); background: transparent; border: 1.5px solid currentColor; border-radius: 8px; padding: 6px 14px; min-height: 40px; cursor: pointer; flex: none; }
+#undoBtn[hidden] { display: none; }
+
+/* icons, initials, search */
+.ni { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.ico { width: 18px; height: 18px; flex: none; }
+.av { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.02em; }
+.av.sq { border-radius: 8px; }
+.av.lg { width: 56px; height: 56px; font-size: 1.1rem; }
+.av-0 { background: var(--accent-soft); color: var(--accent-text); } .av-1 { background: var(--info-bg); color: var(--info); } .av-2 { background: var(--ok-bg); color: var(--ok); } .av-3 { background: var(--warn-bg); color: var(--warn); } .av-4 { background: var(--surface-2); color: var(--ink); }
+.who-cell { display: flex; align-items: center; gap: 10px; }
+.gsearch { position: relative; flex: none; width: 270px; max-width: 100%; padding: 6px 0; }
+.gsearch .gres, .gsearch .gres-none { left: auto; width: 320px; max-width: 90vw; }
+.gsearch input { width: 100%; min-height: 40px; }
+.gres { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 35; list-style: none; margin: 0; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 8px 24px rgba(0,0,0,0.16); }
+.gres-none { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 35; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.gres button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; font: inherit; background: transparent; border: 0; border-radius: 8px; padding: 6px 8px; min-height: 44px; cursor: pointer; color: var(--ink); }
+.gres button:hover { background: var(--surface-2); }
+.gres small { color: var(--muted); display: block; font-size: 0.78rem; }
+.gres-none { color: var(--muted); font-size: 0.88rem; padding: 4px 8px; }
+.newchip { margin-left: 6px; }
+
+/* pipeline board */
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.col { background: var(--surface-2); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.col-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 6px; }
+.col-h h2 { font-size: 0.95rem; }
+.col-empty { padding: 4px 6px 8px; font-size: 0.88rem; }
+.bcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bcard.urgent { box-shadow: inset 4px 0 0 var(--warn); }
+.bcard.late { box-shadow: inset 4px 0 0 var(--crit); }
+.bc-top { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.bc-t { display: flex; flex-direction: column; min-width: 0; }
+.bc-t strong { overflow-wrap: anywhere; }
+.bc-t span { font-size: 0.88rem; }
+.bc-stu { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 0; }
+.bc-note { font-size: 0.84rem; color: var(--muted); }
+.bcard select { width: 100%; }
+.bcard .actions .btn { flex: 1 1 auto; }
+@media (max-width: 1180px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* student detail summary */
+.sum-top { display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: center; }
+.sum-txt { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.next-row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; }
+.next-row .k { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); display: block; }
+.minis { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.mini { display: flex; align-items: baseline; gap: 6px; font-size: 0.88rem; color: var(--muted); }
+.mini b { font-size: 1.15rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.mini.alert b { color: var(--crit); }
+.timeline li { position: relative; border-left: 2px solid var(--line); padding-left: 18px; }
+.timeline li::before { content: ""; position: absolute; left: -7px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
+
+@media (max-width: 860px) {
+  .topbar { position: static; }
+  .tb-row { padding: 10px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; }
+  .tb-row .brand { flex: 1 1 100%; }
+  .tb-demo { order: 2; }
+  .tb-tools { order: 3; }
+  .tb-navrow { flex-wrap: wrap; padding: 0 8px; gap: 0; }
+  .tb-nav { flex: 1 1 100%; }
+  .gsearch { width: 100%; padding: 4px 8px 10px; }
+  .gsearch .gres, .gsearch .gres-none { left: 8px; right: 8px; width: auto; }
+  .profile .pmenu { width: min(280px, 90vw); }
+  .od-grid { grid-template-columns: minmax(0, 1fr); }
+  .main { padding: 0 16px 48px; }
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .board { grid-template-columns: minmax(0, 1fr); }
+  .tablewrap { border: 0; background: transparent; overflow: visible; border-radius: 0; }
+  .tablewrap table { min-width: 0; }
+  .tablewrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tablewrap tbody, .tablewrap tr, .tablewrap td { display: block; }
+  .tablewrap tr { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px; margin-bottom: 10px; }
+  .tablewrap td, .tablewrap tr:last-child td { border-bottom: 1px solid var(--line); padding: 8px 0; display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 4px 10px; align-items: start; }
+  .tablewrap tr td:last-child { border-bottom: 0; }
+  .tablewrap td::before { content: attr(data-label); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding-top: 3px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+</style>
+
+<a class="skip" href="#main">Skip to main content</a>
+<div id="app"></div>
+<div id="status" role="status" aria-live="polite"><div id="toastBox" hidden><span id="statusText"></span><button type="button" id="undoBtn" hidden>Undo</button></div></div>
+
+<script>
+(function () {
+  /* ---------- tenant config (V2 §3.1) ----------
+     One codebase. Each university instance is initialised with a rule-set.
+     null for a limit means "not enforced". Add more tenants here. */
+  var TENANTS = {
+    htu:  { name: 'HTU', tier: 'premium', capOffers: 3, decideDays: 7, replyDays: 14, autoRelease: true, priorityQueue: true }
+  };
+  var CFG, CAP, DECIDE, REPLY;
+  function useTenant(key) { CFG = TENANTS[key] || TENANTS.htu; CAP = CFG.capOffers; DECIDE = CFG.decideDays; REPLY = CFG.replyDays; }
+
+  var BASE = new Date(2026, 10, 16);
+  var SCOPES = ['Software', 'Data & AI', 'Cyber security', 'Electrical', 'Energy', 'Mechanical', 'Industrial', 'Civil', 'Architecture'];
+  /* departments (schools): each major and each scope belongs to exactly one. Scopes are provisional until confirmed with the OIP. */
+  var DEPTS = {
+    ci: { name: 'Computing & Informatics', short: 'Computing', majors: ['Computer Science', 'Cyber Security', 'Data Science & AI', 'Game Design & Development'], scopes: ['Software', 'Data & AI', 'Cyber security'] },
+    et: { name: 'Engineering Technology', short: 'Engineering', majors: ['Mechanical Engineering', 'Electrical Engineering', 'Energy Engineering', 'Industrial Engineering'], scopes: ['Electrical', 'Energy', 'Mechanical', 'Industrial'] },
+    be: { name: 'Built Environment Technology', short: 'Built Environment', majors: ['Civil Engineering', 'Architectural Engineering'], scopes: ['Civil', 'Architecture'] }
+  };
+  var DEPT_KEYS = ['ci', 'et', 'be'];
+  function deptOfMajor(m) { for (var i = 0; i < DEPT_KEYS.length; i++) if (DEPTS[DEPT_KEYS[i]].majors.indexOf(m) !== -1) return DEPT_KEYS[i]; return null; }
+  function deptOfScope(sc) { for (var i = 0; i < DEPT_KEYS.length; i++) if (DEPTS[DEPT_KEYS[i]].scopes.indexOf(sc) !== -1) return DEPT_KEYS[i]; return null; }
+  function sDept(s) { return deptOfMajor(s.major); }
+  function oDept(o) { return deptOfScope(o.scope); }
+  var SLOGAN = { student: 'Know where you stand', oip: 'From spreadsheets to one source of truth' };
+  /* OIP access: a coordinator (auth.dept set) only sees their department; the OIP manager (no dept) sees all */
+  function myDept() { return S.auth && S.auth.role === 'oip' ? (S.auth.dept || null) : null; }
+  function canSeeS(s) { var d = myDept(); return !d || sDept(s) === d; }
+  function canSeeO(o) { var d = myDept(); return !d || oDept(o) === d; }
+  function oStudents() { return S.students.filter(canSeeS); }
+  function oOffers() { return S.offers.filter(canSeeO); }
+  function oipLabel(a) { return a && a.dept ? DEPTS[a.dept].name + ' coordinator' : 'OIP manager'; }
+  function deptChip(key) { return key ? chip('neutral', DEPTS[key].short) : ''; }
+  var ATTEND = ['Attended every day', 'Missed 1 or 2 days', 'Missed 3 or more days'];
+  var TASKS = ['All planned tasks', 'Most tasks', 'Some tasks', 'Few or none'];
+  var RATINGS = [[1, 'Poor'], [2, 'Below expectations'], [3, 'Meets expectations'], [4, 'Good'], [5, 'Excellent']];
+  var OIP_NAV = [['overview', 'Overview'], ['students', 'Students'], ['offers', 'Opportunities'], ['replies', 'Company replies'], ['reports', 'Weekly reports']];
+
+  function initial(view, tenant) {
+    useTenant(tenant);
+    return {
+      day: 0, view: view || 'student', tenant: tenant || 'htu', token: null, me: 1, tab: 'overview', stab: 'home', confirm: null, focus: null, detail: null, backTab: 'students',
+      drawer: null, drawerReturn: null, demoOpen: false, draft: {}, err: null, lastAdded: null, oview: 'board', gq: '', seen: {}, auth: null, lrole: 'student', offer: null, navStack: [], navLast: null, goingBack: false,
+      f: { q: '', status: 'all', scope: 'all', hist: 'all', ostatus: 'all', oscope: 'all', oq: '', rstatus: 'all', lt: 'all', pool: 'all', rep: 'all' },
+      students: [
+        { id: 1, name: 'Lina Haddad', major: 'Computer Science', scope: ['Software', 'Data & AI'], rej: 0 },
+        { id: 2, name: 'Omar Nasser', major: 'Cyber Security', scope: ['Cyber security', 'Software'], rej: 2 },
+        { id: 3, name: 'Sara Khalil', major: 'Electrical Engineering', scope: ['Electrical', 'Energy'], rej: 1 },
+        { id: 4, name: 'Yazan Odeh', major: 'Mechanical Engineering', scope: ['Mechanical', 'Industrial'], rej: 3 },
+        { id: 5, name: 'Dana Saleh', major: 'Data Science & AI', scope: ['Data & AI'], rej: 0 },
+        { id: 6, name: 'Khaled Amr', major: 'Civil Engineering', scope: ['Civil', 'Architecture'], rej: 1 },
+        { id: 7, name: 'Rana Yousef', major: 'Industrial Engineering', scope: ['Industrial', 'Mechanical'], rej: 0 },
+        { id: 8, name: 'Tariq Mansour', major: 'Game Design & Development', scope: ['Software'], rej: 0 },
+        { id: 9, name: 'Noor Khatib', major: 'Architectural Engineering', scope: ['Architecture', 'Civil'], rej: 0 }
+      ],
+      offers: [
+        { id: 1, company: 'Nahr Software', role: 'Junior developer trainee', scope: 'Software', sid: 1, st: 'held', at: -5 },
+        { id: 2, company: 'Petra Analytics', role: 'Data analyst trainee', scope: 'Data & AI', sid: 1, st: 'held', at: -2 },
+        { id: 3, company: 'Amman Cloud Works', role: 'Cloud support trainee', scope: 'Software', sid: 1, st: 'held', at: -1 },
+        { id: 4, company: 'Jordan Valley Energy', role: 'Electrical systems trainee', scope: 'Electrical', sid: 3, st: 'held', at: -6 },
+        { id: 5, company: 'Citadel Builders', role: 'Site engineering trainee', scope: 'Civil', sid: 6, st: 'accepted', at: -12, pd: -10, token: 'cb6-k2q9xa' },
+        { id: 6, company: 'Levant Secure', role: 'Security analyst trainee', scope: 'Cyber security', sid: 2, st: 'interview', at: null, iv: -16, rem: [] },
+        { id: 7, company: 'Orchid Manufacturing', role: 'Maintenance engineering trainee', scope: 'Mechanical', sid: 4, st: 'interview', at: null, iv: -9, rem: [] },
+        { id: 8, company: 'Petra Analytics', role: 'Machine learning intern', scope: 'Data & AI', sid: 5, st: 'interview', at: null, iv: -4, rem: [] },
+        { id: 9, company: 'Wadi Power', role: 'Solar systems trainee', scope: 'Energy', sid: 3, st: 'interview', at: null, iv: -15, rem: [] },
+        { id: 10, company: 'Zarqa Digital', role: 'Backend developer trainee', scope: 'Software', sid: null, st: 'open', at: null },
+        { id: 11, company: 'Aqaba Logistics', role: 'Industrial engineering trainee', scope: 'Industrial', sid: null, st: 'open', at: null },
+        { id: 12, company: 'Salt Data Labs', role: 'Data engineering trainee', scope: 'Data & AI', sid: null, st: 'open', at: null },
+        { id: 13, company: 'Amman Grid', role: 'Power systems trainee', scope: 'Electrical', sid: null, st: 'open', at: null },
+        { id: 14, company: 'Dabouq Design Studio', role: 'Architectural design trainee', scope: 'Architecture', sid: null, st: 'open', at: null, notes: 'Portfolio required. Starts in January.', added: -3 },
+        { id: 15, company: 'Pixel Oasis Games', role: 'Game programming trainee', scope: 'Software', sid: 8, st: 'interview', at: null, iv: -6, rem: [] }
+      ],
+      notes: { 1: [], 2: [{ day: -3, text: 'Your last application was not successful.' + (CFG.priorityQueue ? ' You move up the queue for new offers.' : '') }], 3: [], 4: [], 5: [], 6: [], 7: [], 8: [{ day: -6, text: 'The OIP matched you with Pixel Oasis Games (Game programming trainee). Interview with the company.' }], 9: [] },
+      log: {
+        1: [{ day: -1, type: 'offered', company: 'Amman Cloud Works', role: 'Cloud support trainee' }, { day: -2, type: 'offered', company: 'Petra Analytics', role: 'Data analyst trainee' }, { day: -5, type: 'offered', company: 'Nahr Software', role: 'Junior developer trainee' }],
+        2: [{ day: -16, type: 'assigned', company: 'Levant Secure', role: 'Security analyst trainee' }, { day: -3, type: 'rejected', company: 'Delta Systems', role: 'Network trainee' }, { day: -20, type: 'rejected', company: 'Rawabi Tech', role: 'IT support trainee' }, { day: -24, type: 'declined', company: 'Mada Cyber', role: 'SOC trainee', reason: 'Location or transport' }, { day: -30, type: 'offered', company: 'Mada Cyber', role: 'SOC trainee' }],
+        3: [{ day: -15, type: 'assigned', company: 'Wadi Power', role: 'Solar systems trainee' }, { day: -6, type: 'offered', company: 'Jordan Valley Energy', role: 'Electrical systems trainee' }, { day: -25, type: 'rejected', company: 'Solar Edge Jordan', role: 'Electrical trainee' }],
+        4: [{ day: -9, type: 'assigned', company: 'Orchid Manufacturing', role: 'Maintenance engineering trainee' }, { day: -12, type: 'rejected', company: 'Aqaba Marine Works', role: 'Mechanical trainee' }, { day: -22, type: 'rejected', company: 'Karak Engineering', role: 'Maintenance trainee' }, { day: -31, type: 'missed', company: 'Zarqa Fabrication', role: 'Production trainee' }, { day: -38, type: 'offered', company: 'Zarqa Fabrication', role: 'Production trainee' }, { day: -45, type: 'rejected', company: 'Gulf Industrial', role: 'Industrial trainee' }],
+        5: [{ day: -4, type: 'assigned', company: 'Petra Analytics', role: 'Machine learning intern' }],
+        6: [{ day: -4, type: 'report', company: 'Citadel Builders', role: 'Site engineering trainee', week: 1, rating: 4 }, { day: -10, type: 'taken', company: 'Citadel Builders', role: 'Site engineering trainee' }, { day: -12, type: 'offered', company: 'Citadel Builders', role: 'Site engineering trainee' }, { day: -35, type: 'rejected', company: 'Amman Structures', role: 'Site trainee' }],
+        7: [],
+        8: [{ day: -6, type: 'assigned', company: 'Pixel Oasis Games', role: 'Game programming trainee' }],
+        9: []
+      },
+      reports: { 6: [{ week: 1, day: -4, attendance: 'Attended every day', tasks: 'Most tasks', rating: 4, note: 'Settled in well on site and is always on time.' }] },
+      oipNotes: { 1: [], 2: [{ day: -6, text: 'Called to check scope. Prefers cyber security roles only.' }], 3: [], 4: [{ day: -8, text: 'Asked about the Orchid Manufacturing reply. Still waiting.' }], 5: [], 6: [], 7: [{ day: -2, text: 'Joined the programme late. Scope confirmed by email.' }], 8: [], 9: [] },
+      nextId: 100
+    };
+  }
+
+  function route() {
+    var h = location.hash;
+    if (h.indexOf('#report/') === 0) return { view: 'report', token: decodeURIComponent(h.slice(8)) };
+    if (h.indexOf('#oip/offer/') === 0) return { view: 'oip', offer: Number(h.slice(11)) || null };
+    if (h.indexOf('#student/offer/') === 0) return { view: 'student', offer: Number(h.slice(15)) || null };
+    if (h === '#oip') return { view: 'oip' };
+    if (h.indexOf('#oip/') === 0) return { view: 'oip', tab: h.slice(5) };
+    if (h.indexOf('#student/') === 0) return { view: 'student', stab: h.slice(9) === 'mine' ? 'home' : h.slice(9) };
+    if (h === '#student') return { view: 'student' };
+    return null;
+  }
+  function applyRoute(r) {
+    S.view = r.view; S.token = r.token || null; S.offer = r.offer || null;
+    if (r.offer && r.view === 'oip') { S.tab = 'offers'; S.detail = null; S.drawer = null; }
+    if (r.stab) S.stab = r.stab;
+    if (r.tab === 'add') { S.tab = 'offers'; S.detail = null; S.drawer = 'add'; S.draft = { openings: '1' }; S.lastAdded = null; S.err = null; S.focus = 'ad-company'; }
+    else if (r.tab) { S.tab = r.tab; S.detail = null; S.drawer = null; }
+  }
+  /* demo data is saved in this browser so a refresh keeps it; "Reset demo data" clears it */
+  var STORE = 'track-my-place-v2-demo-2';
+  function dataOf(x) { return { students: x.students, offers: x.offers, notes: x.notes, log: x.log, reports: x.reports, oipNotes: x.oipNotes, nextId: x.nextId }; }
+  /* only who is signed in is kept (role and student id), never a password */
+  function save() { try { localStorage.setItem(STORE, JSON.stringify({ d: dataOf(S), day: S.day, me: S.me, seen: S.seen, auth: S.auth })); } catch (e) {} }
+  function load() {
+    try {
+      var j = JSON.parse(localStorage.getItem(STORE) || 'null');
+      if (j && j.d && j.d.offers && j.d.students) { for (var k in j.d) S[k] = j.d[k]; S.day = j.day || 0; S.me = j.me || 1; S.seen = j.seen || {}; S.auth = j.auth || null; }
+    } catch (e) {}
+  }
+  function forget() { try { localStorage.removeItem(STORE); } catch (e) {} }
+  var S = initial('student', 'htu');
+  load();
+  applyRoute(route() || { view: S.auth ? S.auth.role : 'student' });
+  if (S.auth && S.view !== 'report') { S.view = S.auth.role; if (S.auth.role === 'student') S.me = S.auth.sid; }
+  var app = document.getElementById('app');
+  var statusText = document.getElementById('statusText');
+  var toastBox = document.getElementById('toastBox');
+  var undoBtn = document.getElementById('undoBtn');
+  var statusTimer = null, undoSnap = null;
+
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(d) { var x = new Date(BASE.getTime() + d * 86400000); return x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  function fmtFull(d) { var x = new Date(BASE.getTime() + d * 86400000); return x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
+  function plural(n, w) { return n + ' ' + (n === 1 ? w : (/opportunity$/.test(w) ? w.replace(/y$/, 'ies') : w + 's')); }
+  function student(id) { return S.students.filter(function (s) { return s.id === id; })[0]; }
+  function offer(id) { return S.offers.filter(function (o) { return o.id === id; })[0]; }
+  function held(sid) { return S.offers.filter(function (o) { return o.st === 'held' && o.sid === sid; }); }
+  function active(sid) { return S.offers.filter(function (o) { return (o.st === 'held' || o.st === 'interview') && o.sid === sid; }); }
+  function waiting(sid) { return S.offers.filter(function (o) { return o.st === 'interview' && o.sid === sid; }); }
+  function placedOffer(sid) { return S.offers.filter(function (o) { return o.st === 'accepted' && o.sid === sid; })[0]; }
+  function daysLeft(o) { return o.at + DECIDE - S.day; }
+  function underCap(sid) { return CAP == null || active(sid).length < CAP; }
+  function overdue(o) { return REPLY != null && S.day - o.iv > REPLY; }
+  function expiring(o) { return o.st === 'held' && DECIDE != null && daysLeft(o) >= 0 && daysLeft(o) <= 2; }
+  function capText(n) { return CAP == null ? plural(n, 'opportunity') + ' in progress' : n + ' of ' + CAP + ' in progress'; }
+  function weekOf(o) { return Math.floor((S.day - o.pd) / 7) + 1; }
+  function reportFor(sid, wk) { return (S.reports[sid] || []).filter(function (r) { return r.week === wk; })[0]; }
+  /* clean shareable link: site address + #report/token, with no query string. When the page is opened
+     from a file or a preview (not a web address), fall back to a relative link instead of the raw address. */
+  function reportUrl(o) {
+    var web = location.protocol === 'http:' || location.protocol === 'https:';
+    return (web ? location.origin + location.pathname : 'index.html') + '#report/' + o.token;
+  }
+  function newToken(sid) { return 's' + sid + '-' + Math.random().toString(36).slice(2, 8); }
+  function logEv(sid, type, o, extra) { var e = { day: S.day, type: type, company: o.company, role: o.role }; if (extra) for (var k in extra) e[k] = extra[k]; S.log[sid].unshift(e); }
+  function stats(sid) {
+    var a = { assigned: 0, offered: 0, taken: 0, declined: 0, missed: 0, rejected: 0 };
+    S.log[sid].forEach(function (e) { if (e.type === 'passed') a.declined++; else if (a[e.type] !== undefined) a[e.type]++; });
+    return a;
+  }
+  var REASONS = ['Prefer another company', 'Role or field is not a good fit', 'Location or transport', 'Pay or conditions', 'Prefer not to say'];
+  var EV = { assigned: ['info', 'Matched'], offered: ['info', 'Company offer'], taken: ['ok', 'Taken'], declined: ['neutral', 'Declined'], passed: ['neutral', 'Released after accepting another'], missed: ['crit', 'Missed deadline'], rejected: ['warn', 'Rejected by company'], reminder: ['info', 'Reminder sent'], returned: ['neutral', 'Returned to pool by the OIP'], report: ['ok', 'Weekly company report'] };
+  function evText(e) {
+    var c = e.company + ' (' + e.role + ')';
+    switch (e.type) {
+      case 'assigned': return 'Matched with ' + c + ' by the OIP' + (e.pick === 'outside' ? ', chosen directly (outside their preferred scope)' : (e.pick === 'direct' ? ', chosen directly instead of the next in queue' : '')) + '. Interview, then the company replies.';
+      case 'offered': return c + ' made an offer.' + (DECIDE ? ' Had ' + DECIDE + ' days to decide.' : '');
+      case 'taken': return 'Accepted ' + c + '.';
+      case 'declined': return 'Declined ' + c + ' by releasing it.' + (e.reason ? ' Reason: ' + e.reason + '.' : '');
+      case 'reminder': return (e.by === 'oip' ? 'Reminder sent by the OIP: the offer from ' : 'Automatic reminder: the offer from ') + c + ' expires ' + (e.d === 0 ? 'today' : 'in ' + plural(e.d, 'day')) + '.';
+      case 'passed': return 'Released ' + c + ' after accepting a different offer.';
+      case 'missed': return 'Did not decide on ' + c + ' in time, so it was released.';
+      case 'returned': return 'The OIP returned ' + c + ' to the open pool.';
+      case 'report': return e.company + ' sent the week ' + e.week + ' report. Rating ' + e.rating + ' of 5.';
+      default: return c + ' did not offer a place after the interview.';
+    }
+  }
+  function note(sid, text) { S.notes[sid].unshift({ day: S.day, text: text }); }
+  function toast(t) {
+    statusText.textContent = t; toastBox.hidden = false; undoBtn.hidden = true; undoSnap = null;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(hideToast, 7000);
+  }
+  function hideToast() { toastBox.hidden = true; statusText.textContent = ''; undoBtn.hidden = true; undoSnap = null; }
+  /* undo: the action's toast gets an Undo button that restores the data from just before it */
+  function offerUndo(snap) { undoSnap = snap; undoBtn.hidden = false; clearTimeout(statusTimer); statusTimer = setTimeout(hideToast, 9000); }
+  undoBtn.addEventListener('click', function () {
+    if (!undoSnap) return;
+    var d = JSON.parse(undoSnap);
+    for (var k in d) S[k] = d[k];
+    S.lastAdded = null; S.confirm = null;
+    render();
+    toast('Undone. Everything is back the way it was.');
+  });
+  var ICONS = {
+    overview: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    students: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.2c2.1.7 3.5 2.8 3.5 5.8"/>',
+    offers: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/>',
+    replies: '<path d="M4 5h16v11H8l-4 4z"/>',
+    reports: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 13l2 2 4-4"/>',
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+    pool: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    scope: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
+    history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    updates: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+    chev: '<path d="M6 9l6 6 6-6"/>',
+    interviews: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 19c0-3 2.2-5 5-5s5 2 5 5"/><path d="M11 19c0-3 2.2-5 5-5s5 2 5 5"/>',
+    download: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
+    play: '<path d="M7 5l12 7-12 7z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+  };
+  /* light / dark mode: follows the device until the user picks one, then remembers it (when storage is allowed) */
+  var THEME_KEY = 'track-my-place-theme';
+  function applyTheme(t) { if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
+  function isDark() { var a = document.documentElement.getAttribute('data-theme'); if (a) return a === 'dark'; return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+  try { applyTheme(localStorage.getItem(THEME_KEY)); } catch (e) {}
+  function themeBtn() { var d = isDark(); return '<button type="button" class="btn small iconbtn" data-a="theme" data-k="theme" aria-label="Switch to ' + (d ? 'light' : 'dark') + ' mode">' + icon(d ? 'sun' : 'moon') + (d ? 'Light mode' : 'Dark mode') + '</button>'; }
+  /* Back button: every page change is remembered, and Back returns to the previous page (or to the home page) */
+  var STU_NAV_LABEL = { home: 'Home', interviews: 'Interviews', pool: 'Open opportunities', scope: 'Preferred scope', history: 'History', updates: 'Updates' };
+  function navKey() { return S.view === 'oip' ? 'oip|' + S.tab + '|' + (S.detail || '') + '|' + (S.offer || '') : 'student|' + S.stab + '|' + (S.offer || ''); }
+  function homeKey() { return S.view === 'oip' ? 'oip|overview||' : 'student|home|'; }
+  function applyKey(k) {
+    var p = k.split('|');
+    if (p[0] === 'oip') { S.tab = p[1]; S.detail = Number(p[2]) || null; S.offer = Number(p[3]) || null; }
+    else { S.stab = p[1]; S.offer = Number(p[2]) || null; }
+  }
+  function keyHash(k) {
+    var p = k.split('|');
+    if (p[0] === 'oip') return Number(p[3]) ? '#oip/offer/' + p[3] : '#oip/' + p[1];
+    return Number(p[2]) ? '#student/offer/' + p[2] : '#student/' + p[1];
+  }
+  function keyLabel(k) {
+    var p = k.split('|'), o, s;
+    if (p[0] === 'oip') {
+      if (Number(p[3]) && (o = offer(Number(p[3])))) return o.company;
+      if (Number(p[2]) && (s = student(Number(p[2])))) return s.name;
+      return (OIP_NAV.filter(function (t) { return t[0] === p[1]; })[0] || ['', 'Overview'])[1];
+    }
+    if (Number(p[2]) && (o = offer(Number(p[2])))) return o.company;
+    return STU_NAV_LABEL[p[1]] || 'Home';
+  }
+  function trackNav() {
+    var k = navKey();
+    if (S.navLast && S.navLast !== k && !S.goingBack && S.navLast.split('|')[0] === k.split('|')[0]) { S.navStack.push(S.navLast); if (S.navStack.length > 40) S.navStack.shift(); }
+    S.goingBack = false; S.navLast = k;
+  }
+  function backBtn() {
+    var prev = S.navStack[S.navStack.length - 1];
+    if (!prev) { if (navKey() === homeKey()) return ''; prev = homeKey(); }
+    return '<button type="button" class="btn small ghost backbtn" data-a="back" data-k="back">← Back to ' + esc(keyLabel(prev)) + '</button>';
+  }
+  function icon(k) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[k] || '') + '</svg>'; }
+  function avatar(name, sq, lg) {
+    var ini = String(name).split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase();
+    var n = 0; for (var i = 0; i < name.length; i++) n += name.charCodeAt(i);
+    return '<span class="av av-' + (n % 5) + (sq ? ' sq' : '') + (lg ? ' lg' : '') + '" aria-hidden="true">' + esc(ini) + '</span>';
+  }
+  function td(label, html, cls) { return '<td data-label="' + esc(label) + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</td>'; }
+  function queue() {
+    return S.students.filter(function (s) { return !placedOffer(s.id) && underCap(s.id); })
+      .sort(function (a, b) {
+        if (!CFG.priorityQueue) return a.name.localeCompare(b.name);
+        return (b.rej - a.rej) || (active(a.id).length - active(b.id).length) || a.name.localeCompare(b.name);
+      });
+  }
+  function eligible(o) { return queue().filter(function (s) { return s.scope.indexOf(o.scope) !== -1; }); }
+  /* who the OIP can assign: the queue first (scope matches), then any other student in the same department.
+     HTU's offer limit and "already placed" still apply. */
+  function assignCandidates(o) {
+    var q = eligible(o);
+    var other = S.students.filter(function (s) { return sDept(s) === oDept(o) && canSeeS(s) && !placedOffer(s.id) && underCap(s.id) && s.scope.indexOf(o.scope) === -1; })
+      .sort(function (a, b) { return a.name.localeCompare(b.name); });
+    return { q: q, other: other, all: q.concat(other) };
+  }
+  function assignSelect(o, visible) {
+    var c = assignCandidates(o);
+    var opt = function (x, tag) { return '<option value="' + x.id + '">' + esc(x.name) + (tag ? ' (' + tag + ')' : '') + '</option>'; };
+    return '<label ' + (visible ? '' : 'class="sr-only" ') + 'for="assign-' + o.id + '">' + (visible ? 'Assign to' : 'Assign ' + esc(o.company) + ' to') + '</label><select id="assign-' + o.id + '">' +
+      (c.q.length ? '<optgroup label="' + (CFG.priorityQueue ? 'Queue order (field matches their scope)' : 'Field matches their scope') + '">' + c.q.map(function (x, i) { return opt(x, i === 0 && CFG.priorityQueue ? 'next in queue' : ''); }).join('') + '</optgroup>' : '') +
+      (c.other.length ? '<optgroup label="Other students in ' + esc(DEPTS[oDept(o)].name) + '">' + c.other.map(function (x) { return opt(x, 'outside their scope'); }).join('') + '</optgroup>' : '') + '</select>';
+  }
+  function chip(kind, text) { return '<span class="chip chip-' + kind + '">' + esc(text) + '</span>'; }
+  function badge(n, kind, label) { return n ? '<span class="badge' + (kind ? ' ' + kind : '') + '"><span class="sr-only">' + esc(label || '') + ' </span>' + n + '</span>' : ''; }
+  function deadlineChip(o) {
+    if (!DECIDE) return chip('neutral', 'No decision deadline');
+    var d = daysLeft(o);
+    if (d < 0) return chip('crit', 'Deadline passed');
+    return chip(d <= 1 ? 'crit' : (d <= 2 ? 'warn' : 'info'), d === 0 ? 'Last day to decide' : plural(d, 'day') + ' left');
+  }
+  function statusChip(s) {
+    var po = placedOffer(s.id), extra = active(s.id).length;
+    if (po) return chip('ok', 'Placed') + (extra ? ' ' + chip('warn', extra + ' still assigned') : '');
+    var n = held(s.id).length, w = waiting(s.id).length;
+    if (n > 0) return chip('info', 'Holding ' + n + (n === 1 ? ' offer' : ' offers'));
+    if (w > 0) return chip('info', 'Interviewing');
+    return chip('warn', 'Searching');
+  }
+  function pageHead(title, sub, actions, kicker) {
+    return '<div class="pagehead"><div class="ph-txt">' + (kicker ? '<span class="kicker">' + kicker + '</span>' : '') + '<h1>' + esc(title) + '</h1>' + (sub ? '<p class="muted">' + sub + '</p>' : '') + '</div>' + (actions ? '<div class="actions">' + actions + '</div>' : '') + '</div>';
+  }
+  function expBtn(a, label, key) { return '<button type="button" class="btn small iconbtn" data-a="' + a + '" data-k="' + key + '">' + icon('download') + esc(label) + '</button>'; }
+  function abtn(a, id, label, key, primary) { return '<button type="button" class="btn small' + (primary ? ' primary' : '') + '" data-a="' + a + '" data-id="' + id + '" data-k="' + key + '">' + esc(label) + '</button>'; }
+
+  /* ---------- actions ---------- */
+  function assign(oid, sid) {
+    var o = offer(oid), s = student(sid);
+    if (!o || !s || o.st !== 'open') return false;
+    var why = placedOffer(sid) ? 'is already placed' : (!underCap(sid) ? 'is at the ' + CAP + '-offer limit' : (sDept(s) !== oDept(o) ? 'is in a different department' : ''));
+    if (why) { toast('Not allowed: ' + s.name + ' ' + why + '.'); return false; }
+    var outside = s.scope.indexOf(o.scope) === -1, jumped = CFG.priorityQueue && !outside && eligible(o)[0] !== s;
+    o.st = 'interview'; o.sid = sid; o.iv = S.day; o.rem = []; o.at = null;
+    logEv(sid, 'assigned', o, outside ? { pick: 'outside' } : (jumped ? { pick: 'direct' } : null));
+    note(sid, 'The OIP matched you with ' + o.company + ' (' + o.role + '). Interview with the company.' + (REPLY ? ' It should reply within ' + REPLY + ' days.' : ''));
+    return outside ? 'outside' : (jumped ? 'direct' : 'queue');
+  }
+  function release(o, why, type, reason) {
+    var sid = o.sid;
+    if (sid && type) logEv(sid, type, o, reason ? { reason: reason } : null);
+    o.st = 'open'; o.sid = null; o.at = null; o.iv = null; o.rem = [];
+    if (sid && why) note(sid, why);
+  }
+  function advance(n) {
+    var released = 0, reminded = 0;
+    for (var i = 0; i < n; i++) {
+      S.day += 1;
+      if (!DECIDE) continue;
+      if (CFG.autoRelease) S.offers.filter(function (o) { return o.st === 'held' && daysLeft(o) < 0; }).forEach(function (o) {
+        release(o, 'The deadline passed, so the offer from ' + o.company + ' was released to other students.', 'missed');
+        released += 1;
+      });
+      S.offers.filter(function (o) { return o.st === 'held'; }).forEach(function (o) {
+        var d = daysLeft(o);
+        if (d === 2 || d === 0) { logEv(o.sid, 'reminder', o, { d: d }); note(o.sid, 'Reminder: your offer from ' + o.company + ' expires ' + (d === 0 ? 'today' : 'in 2 days') + '.'); reminded += 1; }
+      });
+    }
+    if (!DECIDE) { toast('Moved forward ' + plural(n, 'day') + '. This plan has no deadlines, so nothing changed automatically.'); return; }
+    toast('Moved forward ' + plural(n, 'day') + '. ' + (released ? plural(released, 'offer') + ' released after the deadline. ' : 'No offers expired. ') + (reminded ? plural(reminded, 'reminder') + ' sent to students.' : ''));
+  }
+  function addOpportunity() {
+    var d = S.draft, co = (d.company || '').trim(), role = (d.role || '').trim(), sc = d.scope || '', n = Number(d.openings || 1), nt = (d.notes || '').trim();
+    var miss = [];
+    if (!co) miss.push('company name');
+    if (!role) miss.push('role');
+    if (SCOPES.indexOf(sc) === -1) miss.push('scope');
+    if (!(n >= 1 && n <= 20 && Math.floor(n) === n)) miss.push('number of openings (1 to 20)');
+    if (miss.length) { S.err = 'Please add: ' + miss.join(', ') + '.'; S.focus = 'ad-' + (!co ? 'company' : (!role ? 'role' : (SCOPES.indexOf(sc) === -1 ? 'scope' : 'openings'))); return; }
+    for (var i = 0; i < n; i++) S.offers.push({ id: S.nextId++, company: co, role: role, scope: sc, sid: null, st: 'open', at: null, notes: nt, added: S.day });
+    S.draft = { openings: '1' }; S.err = null; S.focus = 'ad-done';
+    S.lastAdded = { company: co, role: role, scope: sc, n: n };
+    toast('Added ' + plural(n, 'opening') + ' at ' + co + ' to the open pool.');
+  }
+  function submitReport() {
+    var o = reportOffer(), d = S.draft;
+    if (!o) return;
+    if (!d.att || !d.tasks || !d.rating) { S.err = 'Please answer attendance, tasks and rating before sending.'; S.focus = !d.att ? 'rd-att-0' : (!d.tasks ? 'rd-tasks-0' : 'rd-rating-0'); return; }
+    var wk = weekOf(o), sid = o.sid;
+    if (!S.reports[sid]) S.reports[sid] = [];
+    S.reports[sid].unshift({ week: wk, day: S.day, attendance: d.att, tasks: d.tasks, rating: Number(d.rating), note: (d.note || '').trim() });
+    logEv(sid, 'report', o, { week: wk, rating: Number(d.rating) });
+    S.draft = {}; S.err = null; S.focus = 'rep-done';
+    toast('Week ' + wk + ' report sent to the OIP. Thank you.');
+  }
+  function signIn(role, sid, dept) {
+    S.auth = role === 'oip' ? { role: 'oip', dept: dept || null } : { role: 'student', sid: sid };
+    S.view = role; S.draft = {}; S.err = null; S.confirm = null; S.detail = null; S.drawer = null; S.gq = ''; S.offer = null;
+    S.navStack = []; S.navLast = null; clearFilters();
+    if (role === 'student') { S.me = sid; S.stab = 'home'; setHash('#student/home'); }
+    else { S.tab = 'overview'; setHash('#oip/overview'); }
+    S.focus = 'main';
+  }
+  function loginView() {
+    var st = S.lrole === 'student', d = S.draft;
+    var h = '<div class="login-wrap"><main id="main" tabindex="-1" class="panel login-card" aria-labelledby="l-h"><div class="login-top">' + brand('Apprenticeship placement tracker') + themeBtn() + '</div>';
+    h += '<div><h1 id="l-h">Sign in</h1><p class="muted">Use your university account.</p></div>';
+    h += '<div class="seg" role="group" aria-label="I am"><button type="button" data-a="lrole" data-v="student" data-k="lr-student" aria-pressed="' + st + '">Student</button><button type="button" data-a="lrole" data-v="oip" data-k="lr-oip" aria-pressed="' + !st + '">OIP staff</button></div>';
+    h += '<form id="loginForm" class="stack" style="gap:14px" novalidate>';
+    if (S.err) h += '<p class="err" role="alert">' + esc(S.err) + '</p>';
+    h += '<div class="fld"><label for="l-email">Email</label><input id="l-email" type="email" data-d="lemail" data-k="l-email" autocomplete="off" placeholder="' + (st ? 'lina@university.example' : 'oip@university.example') + '" value="' + esc(d.lemail || '') + '"></div>';
+    h += '<div class="fld"><label for="l-pass">Password</label><input id="l-pass" type="password" data-k="l-pass" autocomplete="off"></div>';
+    if (!st) h += '<div class="fld"><label for="l-dept">Your department</label><select id="l-dept" data-d="ldept" data-k="l-dept"><option value="">All departments (OIP manager)</option>' + DEPT_KEYS.map(function (k) { return '<option value="' + k + '"' + (d.ldept === k ? ' selected' : '') + '>' + esc(DEPTS[k].name) + ' coordinator</option>'; }).join('') + '</select></div>';
+    h += '<button type="submit" class="btn primary" data-k="l-submit">Sign in as ' + (st ? 'a student' : 'OIP staff') + '</button></form>';
+    h += '<button type="button" class="link" data-a="forgot" data-k="l-forgot">Forgot your password?</button>';
+    h += '<div class="divider">or use a demo account</div><div class="demo-acc">';
+    h += '<button type="button" class="btn" data-a="demoLogin" data-role="oip" data-k="dl-oip">' + avatar('OIP Manager') + '<span>OIP manager<small>Sees all departments</small></span></button>';
+    DEPT_KEYS.forEach(function (k) { h += '<button type="button" class="btn" data-a="demoLogin" data-role="oip" data-dept="' + k + '" data-k="dl-' + k + '">' + avatar(DEPTS[k].short + ' Coordinator') + '<span>' + esc(DEPTS[k].name) + ' coordinator<small>Sees only ' + esc(DEPTS[k].name) + '</small></span></button>'; });
+    [1, 7, 9].forEach(function (id) { var s = student(id); h += '<button type="button" class="btn" data-a="demoLogin" data-role="student" data-id="' + id + '" data-k="dl-s' + id + '">' + avatar(s.name) + '<span>' + esc(s.name) + '<small>Student · ' + esc(s.major) + '</small></span></button>'; });
+    h += '</div><p class="login-note">Prototype: sign-in is not checked. Any email and password will work. Please don’t use your real password. Nothing you type here is saved or sent.</p></main></div>';
+    return h;
+  }
+  function setHash(h) { try { history.replaceState(null, '', h); } catch (e) {} }
+  function closeDrawer() {
+    S.focus = S.drawerReturn || null; S.drawer = null; S.lastAdded = null; S.err = null; S.drawerReturn = null;
+    if (location.hash === '#oip/add') setHash('#oip/' + S.tab);
+  }
+  var UNDOABLE = { assign: 1, returnPool: 1, logReject: 1, logOffer: 1, doAccept: 1, doRelease: 1, addSave: 1 };
+  function doAction(a, el) {
+    var id = el && el.dataset.id ? Number(el.dataset.id) : null;
+    var snap = UNDOABLE[a] ? JSON.stringify(dataOf(S)) : null;
+    if (['tab', 'stab', 'tileGo', 'goCompany', 'goAssign', 'openStudent', 'closeStudent'].indexOf(a) !== -1) S.offer = null;
+    switch (a) {
+      case 'oview': S.oview = el.dataset.v; break;
+      case 'lrole': S.lrole = el.dataset.v; S.err = null; S.focus = 'l-email'; break;
+      case 'login':
+        var le = (S.draft.lemail || '').trim(), lp = document.getElementById('l-pass'), pw = lp ? lp.value : '';
+        if (!le || !pw) { S.err = !le && !pw ? 'Enter your email and password.' : (!le ? 'Enter your email.' : 'Enter your password.'); S.focus = !le ? 'l-email' : 'l-pass'; break; }
+        if (S.lrole === 'oip') signIn('oip', null, S.draft.ldept || null);
+        else {
+          var low = le.toLowerCase(), match = S.students.filter(function (x) { return low.indexOf(x.name.split(' ')[0].toLowerCase()) !== -1; })[0];
+          signIn('student', match ? match.id : 1);
+          if (!match) toast('Demo: no student matches that email, so you are signed in as ' + student(1).name + '.');
+        }
+        break;
+      case 'demoLogin': signIn(el.dataset.role, Number(el.dataset.id) || 1, el.dataset.dept || null); break;
+      case 'theme': var nt = isDark() ? 'light' : 'dark'; applyTheme(nt); try { localStorage.setItem(THEME_KEY, nt); } catch (e) {} toast(nt === 'dark' ? 'Dark mode on.' : 'Light mode on.'); break;
+      case 'openOffer':
+        S.offer = id; S.confirm = null; S.gq = ''; S.drawer = null;
+        if (S.view === 'oip') { S.tab = 'offers'; S.detail = null; }
+        setHash('#' + S.view + '/offer/' + id); S.focus = 'main';
+        break;
+      case 'back':
+        var pk = S.navStack.pop() || homeKey();
+        applyKey(pk); S.goingBack = true; S.confirm = null; S.drawer = null; S.gq = '';
+        setHash(keyHash(pk)); S.focus = 'main';
+        break;
+      case 'logout': S.profOpen = false; S.auth = null; S.draft = {}; S.err = null; S.drawer = null; S.confirm = null; S.gq = ''; setHash('#'); toast('Signed out.'); S.focus = 'l-email'; break;
+      case 'forgot': toast('Password reset is not part of the prototype. Any password works here.'); return;
+      case 'goCompany':
+        clearFilters(); S.f.oq = el.dataset.c; S.tab = 'offers'; S.detail = null; S.drawer = null; S.gq = '';
+        setHash('#oip/offers'); S.focus = 'main';
+        break;
+      case 'view': S.view = el.dataset.v; S.confirm = null; S.drawer = null; setHash('#' + S.view + (S.view === 'oip' ? '/' + S.tab : '/' + S.stab)); break;
+      case 'tab':
+        S.tab = el.dataset.t; S.detail = null; S.err = null; S.drawer = null; clearFilters();
+        setHash('#oip/' + S.tab); S.focus = 'main';
+        break;
+      case 'stab':
+        S.stab = el.dataset.t; S.confirm = null;
+        setHash('#student/' + S.stab); S.focus = 'main';
+        break;
+      case 'copyLink':
+        var cl = reportUrl(offer(id));
+        try { navigator.clipboard.writeText(cl).then(function () { toast('Link copied. Send it to the company by email or WhatsApp.'); }, function () { toast('Copy this link: ' + cl); }); } catch (e) { toast('Copy this link: ' + cl); }
+        return;
+      case 'openStudent': S.gq = ''; S.drawer = null; S.backTab = S.tab === 'students' ? 'students' : S.tab; S.tab = 'students'; S.detail = id; S.f.lt = 'all'; S.focus = 'back'; setHash('#oip/students'); break;
+      case 'closeStudent': S.focus = 'stu-' + S.detail; S.detail = null; S.tab = S.backTab || 'students'; setHash('#oip/' + S.tab); break;
+      case 'clearF': clearFilters(); toast('Filters cleared.'); break;
+      case 'tileGo':
+        var tg = TILE_GO[el.dataset.go];
+        clearFilters();
+        for (var fk in tg.f) S.f[fk] = tg.f[fk];
+        S.tab = tg.tab; S.detail = null; S.err = null; S.drawer = null; S.lastAdded = null;
+        setHash('#oip/' + S.tab); S.focus = 'main';
+        break;
+      case 'goAssign':
+        var gs = student(id), scs = S.offers.filter(function (o) { return o.st === 'open' && gs.scope.indexOf(o.scope) !== -1; }).map(function (o) { return o.scope; });
+        scs = scs.filter(function (x, i) { return scs.indexOf(x) === i; });
+        clearFilters(); S.f.ostatus = 'open'; S.f.oscope = scs.length === 1 ? scs[0] : 'all';
+        S.tab = 'offers'; S.detail = null; setHash('#oip/offers'); S.focus = 'main';
+        toast('Showing open opportunities that match ' + gs.name + '’s scope. Choose ' + gs.name.split(' ')[0] + ' in the Assign list.');
+        break;
+      case 'pool': S.f.pool = S.f.pool === 'mine' ? 'all' : 'mine'; break;
+      case 'scope':
+        var me = student(S.me), sc = el.dataset.s, i = me.scope.indexOf(sc);
+        if (i === -1) { me.scope.push(sc); toast('Added ' + sc + ' to your preferred scope.'); }
+        else if (me.scope.length > 1) { me.scope.splice(i, 1); toast('Removed ' + sc + ' from your preferred scope.'); }
+        else toast('Keep at least one preferred scope so the OIP can match you.');
+        break;
+      case 'askAccept': S.confirm = { type: 'accept', id: id }; S.focus = 'confirm-yes'; break;
+      case 'askRelease': S.confirm = { type: 'release', id: id }; S.focus = 'confirm-yes'; break;
+      case 'cancel': S.focus = S.confirm ? 'ask-' + S.confirm.id : null; S.confirm = null; break;
+      case 'doAccept':
+        var ao = offer(id), others = active(ao.sid).filter(function (o) { return o.id !== id; });
+        if (CFG.autoRelease) others.forEach(function (o) { release(o, 'Released: ' + o.company + ' went back to other students when you accepted another offer.', 'passed'); });
+        ao.st = 'accepted'; ao.pd = S.day; ao.token = newToken(ao.sid);
+        logEv(ao.sid, 'taken', ao);
+        note(ao.sid, 'You accepted ' + ao.company + '. You are placed.');
+        if (!others.length) toast('Offer accepted. You are placed.');
+        else if (CFG.autoRelease) toast('Offer accepted. ' + plural(others.length, 'other offer') + ' released to other students.');
+        else toast('Offer accepted. Your ' + plural(others.length, 'other opportunity') + ' stay assigned until the OIP updates them.');
+        S.confirm = null; S.focus = 'main'; break;
+      case 'doRelease':
+        var ro = offer(id), nm = ro.company;
+        var rs = document.getElementById('reason-' + id), why = rs && rs.value ? rs.value : '';
+        release(ro, 'You released ' + nm + '. It is now open to other students.', 'declined', why);
+        toast('Released ' + nm + '. It is now open to other students.');
+        S.confirm = null; S.focus = 'main'; break;
+      case 'assign':
+        var sel = document.getElementById('assign-' + id);
+        var how = sel && sel.value ? assign(id, Number(sel.value)) : false;
+        if (how) toast((how === 'outside' ? 'Assigned outside the student’s preferred scope. ' : (how === 'direct' ? 'Assigned directly, ahead of the queue. ' : '')) + 'Opportunity assigned. The student now interviews. When the company answers, record it under Company replies' + (DECIDE ? ' and the ' + DECIDE + '-day clock starts.' : '.'));
+        break;
+      case 'returnPool':
+        var rp = offer(id), rpn = student(rp.sid).name;
+        release(rp, 'The OIP returned ' + rp.company + ' (' + rp.role + ') to the open pool.', 'returned');
+        toast(rp.company + ' returned to the open pool. ' + rpn + '’s log is updated.');
+        break;
+      case 'logReject':
+        var rj = offer(id), rsid = rj.sid;
+        student(rsid).rej += 1;
+        logEv(rsid, 'rejected', rj);
+        note(rsid, rj.company + ' did not offer you a place.' + (CFG.priorityQueue ? ' You move up the queue.' : ''));
+        release(rj, null, null);
+        toast('Rejection logged for ' + student(rsid).name + '. ' + (CFG.priorityQueue ? 'Their queue priority goes up and ' : '') + rj.company + ' returns to the open pool.');
+        break;
+      case 'logOffer':
+        var lo = offer(id);
+        lo.st = 'held'; lo.at = S.day; lo.iv = null; lo.rem = [];
+        logEv(lo.sid, 'offered', lo);
+        note(lo.sid, lo.company + ' accepted you and made an offer.' + (DECIDE ? ' Decide by ' + fmt(S.day + DECIDE) + '.' : ''));
+        toast('Company offer logged for ' + student(lo.sid).name + '.' + (DECIDE ? ' Their ' + DECIDE + '-day decision window starts today.' : ''));
+        break;
+      case 'remind':
+        var rv = offer(id);
+        rv.rem.push(S.day);
+        toast('Reminder logged for ' + rv.company + '. Message: “Please reply about ' + student(rv.sid).name + '’s interview for ' + rv.role + '.” In this prototype the OIP sends it by email or phone.');
+        break;
+      case 'remindAll':
+        var od = oOffers().filter(function (x) { return x.st === 'interview' && overdue(x); });
+        od.forEach(function (x) { x.rem.push(S.day); });
+        toast(od.length ? 'Reminders logged for ' + plural(od.length, 'overdue interview') + '.' : 'No overdue replies to remind.');
+        break;
+      case 'remindStudent':
+        var ro2 = offer(id);
+        if (ro2 && ro2.st === 'held' && DECIDE) { var dl = daysLeft(ro2); logEv(ro2.sid, 'reminder', ro2, { d: dl, by: 'oip' }); note(ro2.sid, 'Reminder from the OIP: your offer from ' + ro2.company + ' expires ' + (dl === 0 ? 'today' : 'in ' + plural(dl, 'day')) + '.'); toast('Reminder sent to ' + student(ro2.sid).name + ' about ' + ro2.company + '. In this prototype no real message is sent.'); }
+        break;
+      case 'remindSoon':
+        var soon = oOffers().filter(function (o) { return o.st === 'held' && daysLeft(o) <= 2; });
+        soon.forEach(function (o) { var d2 = daysLeft(o); logEv(o.sid, 'reminder', o, { d: d2, by: 'oip' }); note(o.sid, 'Reminder from the OIP: your offer from ' + o.company + ' expires ' + (d2 === 0 ? 'today' : 'in ' + plural(d2, 'day')) + '.'); });
+        toast(soon.length ? 'Reminders sent to ' + plural(soon.length, 'student') + ' with offers expiring within 2 days.' : 'No offers expire within 2 days.');
+        break;
+      case 'addNote':
+        var ni = document.getElementById('note-in'), txt = ni ? ni.value.trim() : '';
+        if (txt) { S.oipNotes[S.detail].unshift({ day: S.day, text: txt }); toast('Note added. Students cannot see OIP notes.'); S.focus = 'note-in'; }
+        else toast('Write a note first.');
+        break;
+      case 'openAdd': S.drawer = 'add'; S.drawerReturn = el.dataset.k; S.draft = { openings: '1' }; S.err = null; S.lastAdded = null; S.focus = 'ad-company'; break;
+      case 'closeDrawer': closeDrawer(); break;
+      case 'addCancel': S.draft = { openings: '1' }; S.err = null; S.lastAdded = null; S.focus = 'ad-company'; break;
+      case 'addSave': addOpportunity(); break;
+      case 'openReport': S.draft = {}; S.err = null; location.hash = '#report/' + encodeURIComponent(offer(id).token); return;
+      case 'leaveReport': S.draft = {}; S.err = null; location.hash = '#oip/' + S.tab; return;
+      case 'submitReport': submitReport(); break;
+      case 'exportList': exportCsv('students' + fileTag() + '.csv', studentsCsv()); return;
+      case 'exportLog': exportCsv(student(S.detail).name.toLowerCase().replace(/\s+/g, '-') + '-log.csv', logCsv(S.detail)); return;
+      case 'exportOffers': exportCsv('opportunities' + fileTag() + '.csv', offersCsv()); return;
+      case 'exportReports': exportCsv('weekly-reports' + fileTag() + '.csv', reportsCsv()); return;
+      case 'adv': advance(Number(el.dataset.n)); break;
+      case 'reset': var keep = { view: S.view, token: S.token, tab: S.tab, stab: S.stab, demoOpen: S.demoOpen, oview: S.oview, auth: S.auth, me: S.me }; forget(); S = initial(keep.view, 'htu'); for (var kk in keep) S[kk] = keep[kk]; toast('Demo data reset.'); break;
+    }
+    if (snap && JSON.stringify(dataOf(S)) !== snap) offerUndo(snap);
+    render(el && el.dataset.k);
+  }
+
+  /* ---------- student pages ---------- */
+  function stepList(s) {
+    var p = !!placedOffer(s.id), h = held(s.id).length, ac = active(s.id).length;
+    var steps = [
+      { t: 'Scope set', done: true },
+      { t: 'Matched, interviewing', done: ac > 0 || p },
+      { t: 'Company offer received', done: h > 0 || p },
+      { t: 'Placed', done: p }
+    ];
+    var cur = steps.findIndex(function (x) { return !x.done; });
+    return '<ol class="steps" aria-label="Your progress">' + steps.map(function (x, i) {
+      var cls = x.done ? 'done' : (i === cur ? 'current' : '');
+      var lab = x.done ? 'Done' : (i === cur ? 'Current step' : 'Next');
+      return '<li class="' + cls + '">' + esc(x.t) + '<small>' + lab + '</small></li>';
+    }).join('') + '</ol>';
+  }
+  function offerCard(o) {
+    var c = S.confirm && S.confirm.id === o.id ? S.confirm : null;
+    var h = '<article class="offer" aria-label="Offer from ' + esc(o.company) + '">';
+    h += '<div class="head"><div><div class="co">' + offerLink(o) + '</div><div class="muted">' + esc(o.role) + '</div></div>';
+    h += '<div class="row">' + chip('neutral', o.scope) + deadlineChip(o) + '</div></div>';
+    if (DECIDE) h += '<p class="muted">The company accepted you. Decide by <span class="mono">' + fmtFull(o.at + DECIDE) + '</span>.' + (CFG.autoRelease ? ' If you do not choose by then, this offer goes to another student.' : '') + '</p>';
+    else h += '<p class="muted">The company accepted you. Let the OIP know your decision as soon as you can.</p>';
+    if (c && c.type === 'accept') {
+      var n = active(o.sid).length - 1;
+      var after = n <= 0 ? 'You will be marked as placed.' : (CFG.autoRelease ? 'Your other ' + plural(n, 'opportunity') + ' will be released to other students.' : 'You will be marked as placed. The OIP will update your other ' + plural(n, 'opportunity') + '.');
+      h += '<div class="confirm" role="group" aria-label="Confirm accepting"><p><strong>Accept ' + esc(o.company) + '?</strong> ' + after + ' You can undo it straight after.</p>';
+      h += '<div class="actions"><button class="btn primary" data-a="doAccept" data-id="' + o.id + '" data-k="confirm-yes">Yes, accept</button><button class="btn" data-a="cancel" data-k="confirm-no">Cancel</button></div></div>';
+    } else if (c && c.type === 'release') {
+      h += '<div class="confirm" role="group" aria-label="Confirm releasing"><p><strong>Release ' + esc(o.company) + '?</strong> It becomes available to other students right away.</p>';
+      h += '<div class="fld"><label for="reason-' + o.id + '">Why are you releasing it? (optional)</label><select id="reason-' + o.id + '"><option value="">Choose a reason</option>' + REASONS.map(function (r) { return '<option value="' + esc(r) + '">' + esc(r) + '</option>'; }).join('') + '</select></div>';
+      h += '<div class="actions"><button class="btn primary" data-a="doRelease" data-id="' + o.id + '" data-k="confirm-yes">Yes, release</button><button class="btn" data-a="cancel" data-k="confirm-no">Cancel</button></div></div>';
+    } else {
+      h += '<div class="actions"><button class="btn primary" data-a="askAccept" data-id="' + o.id + '" data-k="ask-' + o.id + '">Accept this offer</button><button class="btn" data-a="askRelease" data-id="' + o.id + '" data-k="rel-' + o.id + '">Release this offer</button></div>';
+    }
+    return h + '</article>';
+  }
+  function waitCard(o) {
+    var w = S.day - o.iv;
+    return '<article class="offer" aria-label="Interview with ' + esc(o.company) + '"><div class="head"><div><div class="co">' + offerLink(o) + '</div><div class="muted">' + esc(o.role) + '</div></div><div class="row">' + chip('neutral', o.scope) + chip(overdue(o) ? 'crit' : 'info', 'Waiting ' + plural(w, 'day')) + '</div></div><p class="muted">The OIP matched you with this opportunity. The company replies' + (REPLY ? ' within ' + REPLY + ' days of the interview' : '') + ', and the OIP records its answer. You cannot act on it yet.</p></article>';
+  }
+  function rulesList() {
+    var r = [];
+    r.push(CAP ? 'The OIP matches you with up to <strong>' + CAP + ' opportunities</strong> at the same time, based on your scope.' : 'The OIP matches you with opportunities based on your scope.');
+    r.push('You interview. The company replies' + (REPLY ? ' within about ' + REPLY + ' days' : '') + ', and the OIP records the answer.');
+    if (DECIDE) r.push('When a company accepts you, you have <strong>' + DECIDE + ' days</strong> to decide.' + (CFG.autoRelease ? ' If you accept, your other opportunities go back to other students.' : ''));
+    else r.push('When a company accepts you, tell the OIP your decision. The OIP updates your status.');
+    if (CFG.priorityQueue) r.push('Each company rejection moves you up the queue for the next match.');
+    return '<ul class="rules">' + r.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>';
+  }
+  function studentNotes(s) {
+    var notes = S.notes[s.id].map(function (n) { return { day: n.day, text: n.text, warn: false }; });
+    if (DECIDE) held(s.id).forEach(function (o) { var d = daysLeft(o); if (d >= 0 && d <= 2) notes.unshift({ day: S.day, text: 'Your offer from ' + o.company + ' expires ' + (d === 0 ? 'today' : 'in ' + plural(d, 'day')) + '.', warn: true }); });
+    return notes;
+  }
+  function studentNav(s) {
+    var po = placedOffer(s.id), hs = held(s.id), notes = studentNotes(s), warnN = notes.filter(function (n) { return n.warn; }).length;
+    var inScope = S.offers.filter(function (o) { return o.st === 'open' && s.scope.indexOf(o.scope) !== -1; }).length;
+    var items = [
+      ['home', 'Home', badge(hs.length, hs.length ? (hs.some(expiring) ? 'warn' : 'info') : '', 'offers to decide')],
+      ['interviews', 'Interviews', po ? null : badge(waiting(s.id).length, waiting(s.id).some(overdue) ? 'warn' : 'info', 'interviews')],
+      ['pool', 'Open opportunities', po ? null : badge(inScope, '', 'in your scope')],
+      ['scope', 'Preferred scope', badge(s.scope.length, '', 'fields chosen')],
+      ['history', 'History', ''],
+      ['updates', 'Updates', badge(unreadOf(s) || warnN, warnN ? 'warn' : 'info', unreadOf(s) ? 'unread' : 'deadline warnings')]
+    ].filter(function (t) { return t[2] !== null; });
+    if (!items.some(function (t) { return t[0] === S.stab; })) S.stab = 'home';
+    return items;
+  }
+  function homePage(s) {
+    var hs = held(s.id).slice().sort(function (a, b) { return a.at - b.at; }), ws = waiting(s.id), po = placedOffer(s.id), q = queue().filter(function (x) { return sDept(x) === sDept(s); }), pos = q.indexOf(s) + 1, act = hs.length + ws.length;
+    var h = pageHead('Hello, ' + s.name.split(' ')[0], esc(s.major) + (po ? '' : ' · ' + capText(act)), '', 'Student');
+    if (po) {
+      var left = active(s.id).length;
+      h += '<div class="success" role="group" aria-label="Placement confirmed"><strong>You are placed at ' + esc(po.company) + '</strong><span>' + esc(po.role) + ', since ' + fmt(po.pd) + '. ' + (left ? 'The OIP will update your other ' + plural(left, 'opportunity') + '.' : 'Your other opportunities were released to other students.') + '</span></div>';
+    } else if (hs.length) {
+      var first = hs[0], d = DECIDE ? daysLeft(first) : null;
+      h += '<div class="next" role="group" aria-label="Your next step"><span class="k">Your next step</span><strong>Decide on ' + (hs.length === 1 ? 'your offer' : 'your ' + hs.length + ' offers') + '</strong><p>' + (DECIDE ? 'The soonest, from ' + esc(first.company) + ', expires ' + (d === 0 ? 'today' : 'in ' + plural(d, 'day')) + '. Accept the one you want, or release the ones you don’t.' : 'Accept the one you want, or release the ones you don’t.') + '</p></div>';
+    } else if (ws.length) {
+      h += '<div class="next" role="group" aria-label="Your next step"><span class="k">Your next step</span><strong>Wait for ' + (ws.length === 1 ? 'the company’s reply' : plural(ws.length, 'company reply').replace('replys', 'replies')) + '</strong><p>Nothing to do right now. The OIP records the answer and you will see it here.</p></div>';
+    } else {
+      h += '<div class="next" role="group" aria-label="Your next step"><span class="k">Your next step</span><strong>Wait for a match</strong><p>You have no opportunities yet.' + (CFG.priorityQueue ? ' You are number <strong>' + pos + '</strong> of ' + q.length + ' in the queue' + (s.rej ? ', moved up because of ' + plural(s.rej, 'earlier rejection') : '') + '.' : '') + ' Make sure your preferred scope includes every field you would accept.</p><div class="actions"><button type="button" class="btn small" data-a="stab" data-t="scope" data-k="go-scope">Check my scope</button></div></div>';
+    }
+    h += '<section aria-label="Your progress">' + stepList(s) + '</section>';
+    var left2 = '';
+    if (!po) {
+      if (hs.length) left2 += '<section class="stack" aria-labelledby="h-dec"><h2 id="h-dec">Offers to decide on</h2>' + hs.map(offerCard).join('') + '</section>';
+      if (ws.length) left2 += '<section class="stack" aria-labelledby="h-wait"><h2 id="h-wait">Waiting for a company reply</h2>' + ws.map(waitCard).join('') + '</section>';
+      if (CAP && act >= CAP) left2 += '<p class="muted">You have the maximum of ' + CAP + ' opportunities in progress. Any you release go to other students.</p>';
+      if (!act) left2 += '<div class="empty"><h3>No opportunities right now</h3><p class="muted">The OIP matches you with ' + (CAP ? 'up to ' + CAP + ' opportunities' : 'opportunities') + ' that fit your scope. See what is open under Open opportunities.</p></div>';
+    } else left2 += '<div class="panel"><h2>Your placement</h2><p><strong>' + esc(po.company) + '</strong> <span class="muted">' + esc(po.role) + '</span></p><p class="muted">Your company sends the OIP a short report each week while you are there.</p></div>';
+    h += '<div class="grid-2"><div class="stack">' + left2 + '</div><aside class="panel" aria-labelledby="h-how"><h2 id="h-how">How it works</h2>' + rulesList() + '</aside></div>';
+    return h;
+  }
+  /* the student's current interviews: each opens on the normal offer page */
+  function interviewsPage(s) {
+    var ws = waiting(s.id).slice().sort(function (a, b) { return a.iv - b.iv; });
+    var h = pageHead('Interviews', 'Opportunities the OIP matched you with. You interview, then the company replies' + (REPLY ? ' within about ' + REPLY + ' days' : '') + ' and the OIP records the answer. Select a company to see the full offer.');
+    if (!ws.length) return h + '<div class="empty"><h3>No interviews right now</h3><p class="muted">When the OIP matches you with an opportunity, it shows up here.</p></div>';
+    return h + '<div class="stack">' + ws.map(waitCard).join('') + '</div>';
+  }
+  function poolPage(s) {
+    var open = S.offers.filter(function (o) { return o.st === 'open' && oDept(o) === sDept(s); });
+    var mine = open.filter(function (o) { return s.scope.indexOf(o.scope) !== -1; });
+    var list = (S.f.pool === 'mine' ? mine : open).slice().sort(function (a, b) { return (s.scope.indexOf(b.scope) !== -1) - (s.scope.indexOf(a.scope) !== -1); });
+    var h = pageHead('Open opportunities', 'Not assigned to anyone right now: ' + open.length + ' in total, ' + mine.length + ' in your scope. You can’t claim them yourself. The OIP matches them to students' + (CFG.priorityQueue ? ' in queue order' : '') + '.' + (DECIDE ? ' If a company accepts you, you get ' + DECIDE + ' days to decide.' : ''),
+      '<button type="button" class="btn small" data-a="pool" data-k="poolbtn" aria-pressed="' + (S.f.pool === 'mine') + '">' + (S.f.pool === 'mine' ? 'Showing my scope only' : 'Show my scope only') + '</button>');
+    if (!list.length) return h + '<div class="empty"><h3>Nothing to show</h3><p class="muted">No open opportunities match this filter.</p></div>';
+    h += '<ul class="pool" aria-label="Open opportunities">' + list.map(function (o) {
+      var m = s.scope.indexOf(o.scope) !== -1, idx = eligible(o).indexOf(s), tag;
+      if (!m) tag = chip('neutral', 'Outside your scope');
+      else if (!CFG.priorityQueue) tag = chip('ok', 'In your scope');
+      else if (idx >= 0) tag = chip('ok', 'You are #' + (idx + 1) + ' in line');
+      else tag = chip('warn', 'You hold the maximum right now');
+      return '<li class="' + (m ? 'match' : '') + '"><div><div class="co">' + offerLink(o) + '</div><div class="muted">' + esc(o.role) + '</div></div><div class="row">' + chip('neutral', o.scope) + tag + '</div></li>';
+    }).join('') + '</ul>';
+    return h;
+  }
+  function scopePage(s) {
+    var h = pageHead('Preferred scope', 'The OIP uses this to match offers to you. Choose every field you would accept.');
+    h += '<div class="panel"><p class="muted">Showing the fields for ' + esc(DEPTS[sDept(s)].name) + '.</p><div class="scopes" role="group" aria-label="Preferred scope">' + DEPTS[sDept(s)].scopes.map(function (x) { return '<button type="button" data-a="scope" data-s="' + esc(x) + '" data-k="sc-' + esc(x) + '" aria-pressed="' + (s.scope.indexOf(x) !== -1) + '">' + esc(x) + '</button>'; }).join('') + '</div>';
+    h += '<p class="muted">Selected: ' + esc(s.scope.join(', ')) + '.</p></div>';
+    return h;
+  }
+  function historyPage(s) {
+    var hst = stats(s.id), hl = S.log[s.id].filter(function (e) { return e.type !== 'report'; });
+    var h = pageHead('History', 'The OIP sees this history too: ' + plural(hst.offered, 'offer') + ' received, ' + hst.taken + ' taken, ' + hst.declined + ' declined, ' + hst.missed + ' missed, ' + plural(hst.rejected, 'company rejection') + '.');
+    h += '<div class="panel">' + (hl.length ? '<ul class="notes log" aria-label="Your history">' + hl.map(function (e) { return '<li><time>' + fmtFull(e.day) + '</time><span class="row">' + chip(EV[e.type][0], EV[e.type][1]) + '</span><span>' + esc(evText(e)) + '</span></li>'; }).join('') + '</ul>' : '<p class="muted">Nothing yet.</p>') + '</div>';
+    return h;
+  }
+  function unreadOf(s) { return Math.max(0, S.notes[s.id].length - (S.seen[s.id] || 0)); }
+  function updatesPage(s) {
+    var notes = studentNotes(s), unread = unreadOf(s), idx = 0;
+    var h = pageHead('Updates', 'Messages from the OIP and reminders about your deadlines.' + (unread ? ' ' + plural(unread, 'new update') + ' since you last looked.' : ''));
+    h += '<div class="panel">' + (notes.length ? '<ul class="notes">' + notes.map(function (n) { var isNew = !n.warn && idx++ < unread; return '<li class="' + (n.warn ? 'warn' : '') + '"><time>' + fmt(n.day) + '</time>' + (isNew ? chip('info', 'New') + ' ' : '') + esc(n.text) + '</li>'; }).join('') + '</ul>' : '<p class="muted">No updates yet.</p>') + '</div>';
+    S.seen[s.id] = S.notes[s.id].length;
+    return h;
+  }
+  function studentPage() {
+    var s = student(S.me);
+    studentNav(s);
+    if (S.offer) return offerPage(S.offer);
+    return { home: homePage, interviews: interviewsPage, pool: poolPage, scope: scopePage, history: historyPage, updates: updatesPage }[S.stab](s);
+  }
+
+  /* ---------- OIP pages ---------- */
+  function tile(n, l, alert) { return '<div class="tile' + (alert ? ' alert' : '') + '"><span class="n">' + n + '</span><span class="l">' + l + '</span></div>'; }
+  /* clickable summary: opens the matching page with the matching filter */
+  var TILE_GO = {
+    searching: { tab: 'students', f: { status: 'searching' } },
+    holding: { tab: 'students', f: { status: 'holding' } },
+    placed: { tab: 'students', f: { status: 'placed' } },
+    open: { tab: 'offers', f: { ostatus: 'open' } },
+    expiring: { tab: 'offers', f: { ostatus: 'expiring' } },
+    overdue: { tab: 'replies', f: { rstatus: 'overdue' } },
+    missing: { tab: 'reports', f: { rep: 'missing' } }
+  };
+  function ctile(n, l, g) {
+    return '<button type="button" class="tile" data-a="tileGo" data-go="' + g + '" data-k="tile-' + g + '"><span class="n">' + n + '</span><span class="l">' + l + '</span></button>';
+  }
+  function attnCard(n, l, g, tone, sub) {
+    return '<button type="button" class="' + (n ? 't-' + tone : '') + '" data-a="tileGo" data-go="' + g + '" data-k="tile-' + g + '"><span class="n">' + n + '</span><span class="l">' + l + '</span><span class="s">' + (n ? sub || 'View list →' : 'All clear') + '</span></button>';
+  }
+  function clearFilters() { S.f.q = ''; S.f.status = 'all'; S.f.scope = 'all'; S.f.hist = 'all'; S.f.ostatus = 'all'; S.f.oscope = 'all'; S.f.oq = ''; S.f.rstatus = 'all'; S.f.rep = 'all'; }
+  function missingReports() { return oOffers().filter(function (o) { return o.st === 'accepted' && !reportFor(o.sid, weekOf(o)); }); }
+  function remindedToday(o) { return S.log[o.sid].some(function (e) { return e.type === 'reminder' && e.by === 'oip' && e.day === S.day && e.company === o.company; }); }
+  function addBtn() { return '<button type="button" class="btn primary" data-a="openAdd" data-k="add-' + S.tab + '">+ Add opportunity</button>'; }
+  function oipNavItems() {
+    var od = oOffers().filter(function (o) { return o.st === 'interview' && overdue(o); }).length, rm = missingReports().length;
+    return OIP_NAV.map(function (t) {
+      var b = t[0] === 'replies' ? badge(od, 'crit', 'overdue') : (t[0] === 'reports' ? badge(rm, 'warn', 'not in yet') : '');
+      return [t[0], t[1], b];
+    });
+  }
+  function todoItems() {
+    var items = [];
+    oOffers().filter(function (o) { return o.st === 'interview' && overdue(o); }).sort(function (a, b) { return a.iv - b.iv; }).forEach(function (o) {
+      items.push({ tone: 'crit', text: '<strong>' + esc(o.company) + '</strong> has not replied about ' + esc(student(o.sid).name) + '’s interview · ' + plural(S.day - o.iv, 'day'), act: o.rem.indexOf(S.day) !== -1 ? chip('neutral', 'Reminded today') : abtn('remind', o.id, o.rem.length ? 'Remind again' : 'Remind company', 'td-rm-' + o.id) });
+    });
+    oOffers().filter(expiring).sort(function (a, b) { return daysLeft(a) - daysLeft(b); }).forEach(function (o) {
+      var d = daysLeft(o);
+      items.push({ tone: d <= 1 ? 'crit' : 'warn', text: '<strong>' + esc(student(o.sid).name) + '</strong>’s offer from ' + esc(o.company) + ' expires ' + (d === 0 ? 'today' : 'in ' + plural(d, 'day')), act: remindedToday(o) ? chip('neutral', 'Reminded today') : abtn('remindStudent', o.id, 'Remind student', 'td-rs-' + o.id) });
+    });
+    missingReports().forEach(function (o) {
+      items.push({ tone: 'warn', text: '<strong>' + esc(o.company) + '</strong>: week ' + weekOf(o) + ' report for ' + esc(student(o.sid).name) + ' not in yet', act: abtn('copyLink', o.id, 'Copy report link', 'td-cl-' + o.id) });
+    });
+    oStudents().filter(function (s) { return !placedOffer(s.id) && !active(s.id).length; }).forEach(function (s) {
+      var m = S.offers.filter(function (o) { return o.st === 'open' && s.scope.indexOf(o.scope) !== -1; }).length;
+      if (m) items.push({ tone: 'info', text: '<strong>' + esc(s.name) + '</strong> is searching, and ' + plural(m, 'open opportunity') + ' match' + (m === 1 ? 'es' : '') + ' their scope', act: abtn('goAssign', s.id, 'Find a match', 'td-ga-' + s.id) });
+    });
+    return items;
+  }
+  function overviewPage() {
+    var searching = 0, holding = 0, placed = 0;
+    oStudents().forEach(function (s) { if (placedOffer(s.id)) placed++; else if (active(s.id).length) holding++; else searching++; });
+    var open = oOffers().filter(function (o) { return o.st === 'open'; }).length;
+    var od = oOffers().filter(function (o) { return o.st === 'interview' && overdue(o); });
+    var ex = oOffers().filter(expiring), rm = missingReports();
+    var oldest = od.length ? Math.max.apply(null, od.map(function (o) { return S.day - o.iv; })) : 0;
+    var h = pageHead('Overview', fmtFull(S.day) + ' · what needs your attention today. ' + (myDept() ? 'Showing ' + esc(DEPTS[myDept()].name) + ' only.' : 'Showing all departments.') + ' ' + esc(CFG.name) + '’s rules are enforced automatically.', '', myDept() ? 'OIP · ' + esc(DEPTS[myDept()].name) : 'OIP · all departments');
+    h += '<section aria-labelledby="h-attn"><h2 id="h-attn" class="sec">Needs attention</h2><div class="attn">' +
+      (REPLY ? attnCard(od.length, 'Company replies overdue', 'overdue', 'crit', 'Oldest: ' + plural(oldest, 'day') + ' →') : '') +
+      (DECIDE ? attnCard(ex.length, 'Offers expiring within 2 days', 'expiring', 'warn') : '') +
+      attnCard(rm.length, 'Weekly reports not in yet', 'missing', 'warn') + '</div></section>';
+    h += '<section aria-labelledby="h-sum"><h2 id="h-sum" class="sec">Students and opportunities</h2><div class="tiles">' + ctile(searching, 'Students searching', 'searching') + ctile(holding, 'Students with opportunities', 'holding') + ctile(placed, 'Students placed', 'placed') + ctile(open, 'Open opportunities', 'open') + '</div></section>';
+    var items = todoItems();
+    h += '<section class="panel" aria-labelledby="h-todo"><div class="row" style="justify-content:space-between"><h2 id="h-todo">To do</h2>' + chip(items.length ? 'neutral' : 'ok', items.length ? plural(items.length, 'item') : 'All done') + '</div>';
+    h += items.length ? '<ul class="todo">' + items.map(function (x) { return '<li class="t-' + x.tone + '"><span>' + x.text + '</span>' + x.act + '</li>'; }).join('') + '</ul>' : '<p class="muted">Nothing needs your attention right now.</p>';
+    return h + '</section>';
+  }
+  function selF(key, label, opts) {
+    return '<div class="fld"><label for="f-' + key + '">' + label + '</label><select id="f-' + key + '" data-f="' + key + '" data-k="f-' + key + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (S.f[key] === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>';
+  }
+  function myScopes() { return myDept() ? DEPTS[myDept()].scopes : SCOPES; }
+  function qPos(s) { return queue().filter(function (x) { return sDept(x) === sDept(s); }).indexOf(s); }
+  function scopeOpts() { return [['all', 'All scopes']].concat(myScopes().map(function (x) { return [x, x]; })); }
+  function noAccess(title, text) { return pageHead(title, esc(text)) + '<div class="empty"><h3>Nothing to show here</h3><p class="muted">Use the tabs above to go back to your own pages.</p></div>'; }
+  function countLine(n, total, word) { return '<p class="muted" role="status">Showing ' + n + ' of ' + total + ' ' + word + '.</p>'; }
+  function studentsPage() {
+    var q = queue(), f = S.f, pq = CFG.priorityQueue;
+    var all = oStudents(), list = filteredStudents();
+    var h = pageHead('Students', 'Everyone in the programme, with what they hold and where they are in the queue. Select a name for the full log.', DECIDE ? '<button type="button" class="btn" data-a="remindSoon" data-k="remsoon">Remind students with offers expiring soon</button>' : '');
+    h += '<div class="filters" role="search" aria-label="Filter students"><div class="fld"><label for="f-q">Search by name or major</label><input id="f-q" type="search" data-f="q" data-k="f-q" value="' + esc(f.q) + '"></div>';
+    h += selF('status', 'Status', [['all', 'All'], ['searching', 'Searching'], ['holding', 'Interviewing or holding offers'], ['placed', 'Placed']]);
+    h += selF('scope', 'Preferred scope', scopeOpts());
+    h += selF('hist', 'History', [['all', 'Any'], ['missed', 'Has missed a deadline'], ['declined', 'Has declined an offer'], ['rejected', 'Has company rejections']]);
+    h += '<button type="button" class="btn small" data-a="clearF" data-k="clr">Clear filters</button>' + expBtn('exportList', 'Export list (CSV)', 'exp') + '</div>' + countLine(list.length, all.length, 'students');
+    if (!list.length) return h + '<div class="empty"><h3>No students match</h3><p class="muted">Change or clear the filters.</p></div>';
+    var rows = list.map(function (s) {
+      var qi = qPos(s), st = stats(s.id), hist = [];
+      if (st.taken) hist.push('Taken ' + st.taken);
+      if (st.declined) hist.push('Declined ' + st.declined);
+      if (st.missed) hist.push('Missed ' + st.missed);
+      return '<tr>' + td('Student', '<span class="who-cell">' + avatar(s.name) + '<button type="button" class="link" data-a="openStudent" data-id="' + s.id + '" data-k="stu-' + s.id + '" aria-label="View log for ' + esc(s.name) + '">' + esc(s.name) + '</button></span>') + td('Major', esc(s.major) + (myDept() ? '' : '<br>' + deptChip(sDept(s)))) + td('Scope', esc(s.scope.join(', '))) + td('In progress', active(s.id).length + (CAP ? ' of ' + CAP : ''), 'num') + td('Rejections', String(s.rej), 'num') + td('History', hist.length ? esc(hist.join(' · ')) : '<span class="muted">None</span>') + td('Status', statusChip(s)) + (pq ? td('Queue', qi === -1 ? 'Not in queue' : '#' + (qi + 1), 'num') : '') + '</tr>';
+    }).join('');
+    var foot = pq ? 'Queue order: most rejections first. Students with ' + CAP + ' opportunities in progress or who are placed are not in the queue.' : '';
+    return h + '<div class="tablewrap" tabindex="0" role="region" aria-label="Students table"><table><caption class="sr-only">Students, their offers, history and status. Select a name to see the full log.</caption><thead><tr><th>Student</th><th>Major' + (myDept() ? '' : ' and department') + '</th><th>Preferred scope</th><th class="num">In progress</th><th class="num">Rejections</th><th>History</th><th>Status</th>' + (pq ? '<th class="num">Queue</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' + (foot ? '<p class="muted">' + foot + '</p>' : '');
+  }
+  function reportsPanel(sid, po) {
+    var wk = weekOf(po), cur = reportFor(sid, wk), rs = S.reports[sid] || [];
+    var h = '<div class="panel"><div class="row" style="justify-content:space-between"><h2>Weekly company reports</h2>' + (cur ? chip('ok', 'Week ' + wk + ' received') : chip('warn', 'Week ' + wk + ' not in yet')) + '</div>';
+    h += '<p class="muted">Give this link to ' + esc(po.company) + '. It only opens the weekly report for ' + esc(student(sid).name) + ': no login, no offers and no other students.</p>';
+    h += '<div class="linkbox">' + esc(reportUrl(po)) + '</div><div class="actions">' + abtn('copyLink', po.id, 'Copy link', 'cl-d-' + po.id) + '<button type="button" class="btn small" data-a="openReport" data-id="' + po.id + '" data-k="openrep">Open the company screen (demo)</button></div>';
+    if (!rs.length) h += '<div class="empty"><h3>No reports yet</h3><p class="muted">Reports appear here when the company sends them.</p></div>';
+    else h += '<ul class="notes timeline" aria-label="Weekly reports">' + rs.map(reportItem).join('') + '</ul>';
+    return h + '</div>';
+  }
+  function reportItem(r) {
+    return '<li><time>Week ' + r.week + ' · sent ' + fmtFull(r.day) + '</time><span class="row">' + chip(r.attendance === ATTEND[0] ? 'ok' : (r.attendance === ATTEND[1] ? 'warn' : 'crit'), r.attendance) + chip('neutral', 'Tasks: ' + r.tasks) + chip(r.rating >= 4 ? 'ok' : (r.rating === 3 ? 'info' : 'warn'), 'Rating ' + r.rating + ' of 5') + '</span>' + (r.note ? '<span>' + esc(r.note) + '</span>' : '') + '</li>';
+  }
+  function mini(n, l, alert) { return '<span class="mini' + (alert ? ' alert' : '') + '"><b>' + n + '</b>' + esc(l) + '</span>'; }
+  function nextActionFor(s) {
+    var po = placedOffer(s.id);
+    var ex = held(s.id).filter(expiring).sort(function (a, b) { return daysLeft(a) - daysLeft(b); })[0];
+    if (ex && !po) { var d = daysLeft(ex); return { text: 'Their offer from ' + ex.company + ' expires ' + (d === 0 ? 'today' : 'in ' + plural(d, 'day')) + '.', btn: remindedToday(ex) ? chip('neutral', 'Reminded today') : abtn('remindStudent', ex.id, 'Send reminder', 'na-rs', true) }; }
+    var od = waiting(s.id).filter(overdue)[0];
+    if (od && !po) return { text: od.company + ' has not replied after ' + plural(S.day - od.iv, 'day') + '.', btn: od.rem.indexOf(S.day) !== -1 ? chip('neutral', 'Reminded today') : abtn('remind', od.id, 'Remind company', 'na-rm', true) };
+    if (po && active(s.id).length) return { text: 'Placed, but still has ' + plural(active(s.id).length, 'opportunity') + ' assigned. Return them to the pool under Opportunities.', btn: '' };
+    if (po && !reportFor(s.id, weekOf(po))) return { text: 'The week ' + weekOf(po) + ' report from ' + po.company + ' is not in yet.', btn: abtn('copyLink', po.id, 'Copy report link', 'na-cl', true) };
+    if (!po && !active(s.id).length) {
+      var m = S.offers.filter(function (o) { return o.st === 'open' && s.scope.indexOf(o.scope) !== -1; }).length;
+      return m ? { text: 'Searching. ' + plural(m, 'open opportunity') + ' match' + (m === 1 ? 'es' : '') + ' their scope.', btn: abtn('goAssign', s.id, 'Find a match', 'na-ga', true) } : { text: 'Searching. No open opportunity matches their scope yet.', btn: '' };
+    }
+    return { text: 'Nothing to do right now.', btn: '' };
+  }
+  function studentDetail(sid) {
+    var s = student(sid), st = stats(sid), q = queue(), qi = qPos(s), hs = held(sid), ws = waiting(sid), po = placedOffer(sid);
+    var backLabel = { students: 'Students', reports: 'Weekly reports', overview: 'Overview', offers: 'Opportunities', replies: 'Company replies' }[S.backTab] || 'Students';
+    var h = '<div class="row" style="justify-content:flex-end">' + expBtn('exportLog', 'Export this student’s log (CSV)', 'explog') + '</div>';
+    /* summary card: who they are, where they stand, and the one thing to do next */
+    var na = nextActionFor(s);
+    h += '<section class="panel" aria-labelledby="sd-name"><div class="sum-top">' + avatar(s.name, false, true) + '<div class="sum-txt"><span class="kicker">Student</span><h1 id="sd-name">' + esc(s.name) + '</h1><p class="muted">' + esc(s.major) + ' · Preferred scope: ' + esc(s.scope.join(', ')) + '</p></div><div class="row">' + statusChip(s) + (CFG.priorityQueue ? chip('neutral', qi === -1 ? 'Not in queue' : 'Queue #' + (qi + 1)) : '') + '</div></div>';
+    h += '<div class="next-row"><div><span class="k">Next action</span><span>' + esc(na.text) + '</span></div>' + na.btn + '</div>';
+    h += '<div class="minis" aria-label="History in numbers">' + mini(st.offered, 'company offers') + mini(st.taken, 'taken') + mini(st.declined, 'declined') + mini(st.missed, 'missed', st.missed > 0) + mini(st.rejected, 'rejected by companies') + '</div></section>';
+    h += '<div class="panel"><h2>Right now</h2>';
+    if (po) h += '<p><strong>Placed at ' + esc(po.company) + '</strong> <span class="muted">(' + esc(po.role) + ', since ' + fmt(po.pd) + ')</span></p>';
+    if (po && (hs.length || ws.length)) h += '<p class="muted">This student is placed but still has ' + plural(hs.length + ws.length, 'opportunity') + ' assigned. Return them to the pool under Opportunities.</p>';
+    if (!po && hs.length) h += hs.map(function (o) { var last = S.log[sid].filter(function (e) { return e.type === 'reminder' && e.company === o.company; })[0]; return '<div class="row"><strong>' + esc(o.company) + '</strong><span class="muted">' + esc(o.role) + '</span>' + deadlineChip(o) + (DECIDE ? '<button type="button" class="btn small" data-a="remindStudent" data-id="' + o.id + '" data-k="rs-' + o.id + '">Send reminder</button>' + (last ? '<span class="muted">Last reminder ' + fmt(last.day) + '</span>' : '') : '') + '</div>'; }).join('');
+    else if (!po && !ws.length) h += '<p class="muted">No opportunities in progress at the moment.</p>';
+    if (!po && ws.length) h += '<h3>Waiting for a company reply</h3>' + ws.map(function (i) { var w = S.day - i.iv; return '<div class="row"><strong>' + esc(i.company) + '</strong><span class="muted">' + esc(i.role) + '</span>' + chip(overdue(i) ? 'crit' : 'info', plural(w, 'day') + ' waiting') + '</div>'; }).join('');
+    h += '</div>';
+    if (po) h += reportsPanel(sid, po);
+    var items = S.log[sid].filter(function (e) { return S.f.lt === 'all' || e.type === S.f.lt || (S.f.lt === 'declined' && e.type === 'passed'); });
+    h += '<div class="grid-2"><div class="panel"><div class="row" style="justify-content:space-between"><h2>Activity log</h2>' + selF('lt', 'Show', [['all', 'Everything'], ['taken', 'Taken'], ['declined', 'Declined'], ['missed', 'Missed'], ['rejected', 'Rejected by companies'], ['offered', 'Company offers'], ['assigned', 'Matched'], ['reminder', 'Reminders'], ['returned', 'Returned by the OIP'], ['report', 'Weekly company reports']]) + '</div>';
+    if (!items.length) h += '<div class="empty"><h3>Nothing to show</h3><p class="muted">' + (S.log[sid].length ? 'No log entries match this filter.' : 'This student has no activity yet.') + '</p></div>';
+    else h += '<ul class="notes log timeline" aria-label="Activity log">' + items.map(function (e) { return '<li><time>' + fmtFull(e.day) + '</time><span class="row">' + chip(EV[e.type][0], EV[e.type][1]) + '</span><span>' + esc(evText(e)) + '</span></li>'; }).join('') + '</ul>';
+    h += '</div>';
+    h += '<div class="panel"><h2>OIP notes</h2><p class="muted">Only the OIP sees these notes. Students cannot.</p><div class="fld"><label for="note-in">Add a note</label><input id="note-in" type="text" data-k="note-in" autocomplete="off"></div><div class="actions"><button type="button" class="btn small primary" data-a="addNote" data-k="addnote">Add note</button></div>';
+    var ns = S.oipNotes[sid];
+    h += ns.length ? '<ul class="notes" aria-label="OIP notes">' + ns.map(function (n) { return '<li><time>' + fmtFull(n.day) + '</time>' + esc(n.text) + '</li>'; }).join('') + '</ul>' : '<p class="muted">No notes yet.</p>';
+    return h + '</div></div>';
+  }
+  function addDrawer() {
+    var d = S.draft;
+    var h = '<div class="scrim" data-a="closeDrawer"></div><div class="drawer" role="dialog" aria-modal="true" aria-labelledby="add-h">';
+    h += '<div class="dhead"><div><span class="kicker">Opportunities</span><h2 id="add-h">Add an opportunity</h2></div><button type="button" class="btn small" data-a="closeDrawer" data-k="ad-close" aria-label="Close">Close</button></div>';
+    h += '<p class="muted">For offers the OIP received from a company by phone, email or visit. Companies cannot post here themselves. New openings go straight into the open pool.</p>';
+    if (S.lastAdded) {
+      var la = S.lastAdded;
+      h += '<div class="success" role="group" aria-label="Opportunity added" tabindex="-1" data-k="ad-done"><strong>Added ' + esc(plural(la.n, 'opening')) + ' at ' + esc(la.company) + '</strong><span>' + esc(la.role) + ' · ' + esc(la.scope) + '. It is now in the open pool, and students in that scope can see it. Next, assign it to a student.</span><div class="actions"><button type="button" class="btn small" data-a="tileGo" data-go="open" data-k="ad-see">See open opportunities</button></div></div>';
+    }
+    if (S.err) h += '<p class="err" role="alert">' + esc(S.err) + '</p>';
+    h += '<div class="form">';
+    h += '<div class="fld full"><label for="ad-company">Company name <span class="req" aria-hidden="true">*</span></label><input id="ad-company" type="text" data-d="company" data-k="ad-company" autocomplete="off" maxlength="80" required value="' + esc(d.company || '') + '"></div>';
+    h += '<div class="fld full"><label for="ad-role">Role <span class="req" aria-hidden="true">*</span></label><input id="ad-role" type="text" data-d="role" data-k="ad-role" autocomplete="off" maxlength="80" required value="' + esc(d.role || '') + '"></div>';
+    h += '<div class="fld"><label for="ad-scope">Scope or field <span class="req" aria-hidden="true">*</span></label><select id="ad-scope" data-d="scope" data-k="ad-scope" required><option value="">Choose a scope</option>' + myScopes().map(function (x) { return '<option value="' + esc(x) + '"' + (d.scope === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>';
+    h += '<div class="fld"><label for="ad-openings">Number of openings <span class="req" aria-hidden="true">*</span></label><input id="ad-openings" type="number" min="1" max="20" step="1" inputmode="numeric" data-d="openings" data-k="ad-openings" value="' + esc(d.openings || '1') + '"></div>';
+    h += '<div class="fld full"><label for="ad-notes">Notes (OIP only, optional)</label><textarea id="ad-notes" data-d="notes" data-k="ad-notes" maxlength="500" placeholder="For example: who called, start date, any requirements">' + esc(d.notes || '') + '</textarea></div>';
+    h += '</div><div class="actions"><button type="button" class="btn primary" data-a="addSave" data-k="ad-save">Add to the open pool</button><button type="button" class="btn" data-a="addCancel" data-k="ad-cancel">Clear form</button></div></div>';
+    return h;
+  }
+  function reportsPage() {
+    var placed = oOffers().filter(function (o) { return o.st === 'accepted'; });
+    var h = pageHead('Weekly reports', 'Each placed student has a private link. Send it to their company. Once a week the company answers a few short questions, and the report appears here and in the student’s log. Companies need no account, and students do not see these reports.');
+    if (!placed.length) return h + '<div class="empty"><h3>No placed students yet</h3><p class="muted">A report link is created when a student accepts an offer.</p></div>';
+    var shown = placed.filter(function (o) { var got = !!reportFor(o.sid, weekOf(o)); return S.f.rep === 'all' || (S.f.rep === 'missing' ? !got : got); });
+    h += '<div class="filters" role="search" aria-label="Filter weekly reports">' + selF('rep', 'This week', [['all', 'All placed students'], ['missing', 'Not in yet'], ['received', 'Received']]) + '<button type="button" class="btn small" data-a="clearF" data-k="clr">Clear filters</button>' + expBtn('exportReports', 'Export reports (CSV)', 'exprep') + '</div>' + countLine(shown.length, placed.length, 'placed students');
+    if (!shown.length) h += '<div class="empty"><h3>No students match</h3><p class="muted">' + (S.f.rep === 'missing' ? 'Every placed student’s report for this week is in.' : 'Change or clear the filter.') + '</p></div>';
+    var rows = shown.map(function (o) {
+      var s = student(o.sid), wk = weekOf(o), cur = reportFor(s.id, wk), last = (S.reports[s.id] || [])[0];
+      return '<tr>' + td('Student', '<span class="who-cell">' + avatar(s.name) + '<button type="button" class="link" data-a="openStudent" data-id="' + s.id + '" data-k="rstu-' + s.id + '">' + esc(s.name) + '</button></span>') + td('Company', esc(o.company) + '<br><span class="muted">' + esc(o.role) + '</span>') + td('Week', 'Week ' + wk, 'num') + td('This week', cur ? chip('ok', 'Received') : chip('warn', 'Not in yet')) + td('Last report', last ? 'Week ' + last.week + ' · rating ' + last.rating + ' of 5<br><span class="muted">' + fmt(last.day) + '</span>' : '<span class="muted">None yet</span>') + td('Link', '<div class="actions">' + abtn('copyLink', o.id, 'Copy link', 'cl-' + o.id) + abtn('openReport', o.id, 'Open company screen (demo)', 'or-' + o.id, true) + '</div>') + '</tr>';
+    }).join('');
+    if (shown.length) h += '<div class="tablewrap" tabindex="0" role="region" aria-label="Weekly reports table"><table><caption class="sr-only">Placed students and their weekly report status</caption><thead><tr><th>Student</th><th>Company and role</th><th class="num">Placement week</th><th>This week</th><th>Last report</th><th>Report link</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    var feed = [];
+    Object.keys(S.reports).forEach(function (sid) { (S.reports[sid] || []).forEach(function (r) { feed.push({ sid: Number(sid), r: r }); }); });
+    feed.sort(function (a, b) { return b.r.day - a.r.day; });
+    h += '<div class="panel"><h2>Latest reports</h2>' + (feed.length ? '<ul class="notes">' + feed.slice(0, 10).map(function (x) { var r = x.r, po = placedOffer(x.sid); return '<li><time>' + fmtFull(r.day) + ' · week ' + r.week + '</time><strong>' + esc(student(x.sid).name) + '</strong>' + (po ? ' <span class="muted">at ' + esc(po.company) + '</span>' : '') + '<br><span class="row">' + chip(r.attendance === ATTEND[0] ? 'ok' : (r.attendance === ATTEND[1] ? 'warn' : 'crit'), r.attendance) + chip('neutral', 'Tasks: ' + r.tasks) + chip(r.rating >= 4 ? 'ok' : (r.rating === 3 ? 'info' : 'warn'), 'Rating ' + r.rating + ' of 5') + '</span>' + (r.note ? '<br>' + esc(r.note) : '') + '</li>'; }).join('') + '</ul>' : '<p class="muted">No reports yet.</p>') + '</div>';
+    return h;
+  }
+  function offersPage() {
+    var f = S.f;
+    var term = f.oq.trim().toLowerCase();
+    var list = oOffers().filter(function (o) { return (f.ostatus === 'all' || (f.ostatus === 'expiring' ? expiring(o) : o.st === f.ostatus)) && (f.oscope === 'all' || o.scope === f.oscope) && (!term || (o.company + ' ' + o.role).toLowerCase().indexOf(term) !== -1); });
+    var tog = '<div class="seg" role="group" aria-label="Layout"><button type="button" data-a="oview" data-v="board" data-k="ov-board" aria-pressed="' + (S.oview === 'board') + '">Board</button><button type="button" data-a="oview" data-v="table" data-k="ov-table" aria-pressed="' + (S.oview === 'table') + '">Table</button></div>';
+    var h = pageHead('Opportunities', 'Every offer the OIP has entered, and where each one is in the process. Assign open ones to students from here.', tog + addBtn());
+    h += '<div class="filters" role="search" aria-label="Filter opportunities"><div class="fld"><label for="f-oq">Search company or role</label><input id="f-oq" type="search" data-f="oq" data-k="f-oq" value="' + esc(f.oq) + '"></div>' + selF('ostatus', 'Status', [['all', 'All'], ['open', 'Open'], ['interview', 'Interviewing'], ['held', 'Offer made'], ['expiring', 'Offer expiring within 2 days'], ['accepted', 'Accepted']]) + selF('oscope', 'Scope', scopeOpts()) + '<button type="button" class="btn small" data-a="clearF" data-k="clr">Clear filters</button>' + expBtn('exportOffers', 'Export list (CSV)', 'expoff') + '</div>' + countLine(list.length, oOffers().length, 'opportunities');
+    if (!list.length) return h + '<div class="empty"><h3>No opportunities match</h3><p class="muted">Change or clear the filters.</p></div>';
+    if (S.oview === 'board') return h + boardView(list);
+    var rows = list.map(function (o) {
+      var stat, act = '', back = '<button class="btn small" data-a="returnPool" data-id="' + o.id + '" data-k="rp-' + o.id + '">Return to pool</button>';
+      if (o.st === 'accepted') stat = chip('ok', 'Accepted by ' + student(o.sid).name);
+      else if (o.st === 'interview') { stat = chip(overdue(o) ? 'crit' : 'info', 'Interviewing: ' + student(o.sid).name + ' · waiting ' + plural(S.day - o.iv, 'day')); act = '<div class="actions">' + back + '</div>'; }
+      else if (o.st === 'held') {
+        stat = DECIDE ? chip(daysLeft(o) <= 1 ? 'crit' : (daysLeft(o) <= 2 ? 'warn' : 'info'), 'Offer to ' + student(o.sid).name + ' · ' + (daysLeft(o) < 0 ? 'deadline passed' : (daysLeft(o) === 0 ? 'last day' : plural(daysLeft(o), 'day') + ' left'))) : chip('info', 'Offer to ' + student(o.sid).name);
+        if (placedOffer(o.sid)) stat += '<br>' + chip('warn', 'Student placed elsewhere');
+        act = '<div class="actions">' + back + '</div>';
+      }
+      else {
+        stat = chip('warn', 'Open');
+        var el = assignCandidates(o).all;
+        if (el.length) act = '<div class="actions">' + assignSelect(o) + '<button class="btn small primary" data-a="assign" data-id="' + o.id + '" data-k="as-' + o.id + '">Assign</button></div>';
+        else act = '<span class="muted">No eligible student (scope' + (CAP ? ', limit' : '') + ' or already placed)</span>';
+      }
+      return '<tr>' + td('Company', '<span class="who-cell">' + avatar(o.company, true) + '<span><strong>' + offerLink(o) + '</strong><br><span class="muted">' + esc(o.role) + '</span>' + (o.notes ? '<br><span class="muted">Note: ' + esc(o.notes) + '</span>' : '') + '</span></span>') + td('Scope', esc(o.scope) + (myDept() ? '' : '<br>' + deptChip(oDept(o)))) + td('Status', stat) + td('Action', act || '<span class="muted">None</span>') + '</tr>';
+    }).join('');
+    var foot = 'The Assign list shows the queue first, then any other student in the same department. Students who are placed' + (CAP ? ' or already hold ' + CAP + ' opportunities' : '') + ' are not listed. An assigned opportunity moves to Company replies.' + (DECIDE ? ' The ' + DECIDE + '-day clock starts only when the company accepts the student.' : '');
+    return h + '<div class="tablewrap" tabindex="0" role="region" aria-label="Opportunities table"><table><caption class="sr-only">Opportunities and their status</caption><thead><tr><th>Company and role</th><th>Scope</th><th>Status</th><th>Action</th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="muted">' + foot + '</p>';
+  }
+  /* pipeline board: one column per stage, in the order an opportunity moves */
+  var STAGES = [['open', 'Open'], ['interview', 'Interviewing'], ['held', 'Offer made'], ['accepted', 'Placed']];
+  function boardView(list) {
+    return '<div class="board">' + STAGES.map(function (c) {
+      var items = list.filter(function (o) { return o.st === c[0]; });
+      if (c[0] === 'held') items.sort(function (a, b) { return a.at - b.at; });
+      if (c[0] === 'interview') items.sort(function (a, b) { return a.iv - b.iv; });
+      return '<section class="col" aria-labelledby="col-' + c[0] + '"><div class="col-h"><h2 id="col-' + c[0] + '">' + c[1] + '</h2><span class="badge">' + items.length + '</span></div>' + (items.length ? items.map(boardCard).join('') : '<p class="muted col-empty">None right now.</p>') + '</section>';
+    }).join('') + '</div><p class="muted">Cards move left to right as each opportunity goes through the process. A red edge means the company reply is overdue. An orange edge means the student’s decision deadline is close.</p>';
+  }
+  function boardCard(o) {
+    var s = o.sid ? student(o.sid) : null, late = o.st === 'interview' && overdue(o), urgent = expiring(o);
+    var h = '<article class="bcard' + (late ? ' late' : '') + (urgent ? ' urgent' : '') + '" aria-label="' + esc(o.company + ', ' + o.role) + '">';
+    h += '<div class="bc-top">' + avatar(o.company, true) + '<div class="bc-t"><strong>' + offerLink(o) + '</strong><span class="muted">' + esc(o.role) + '</span></div></div>';
+    h += '<div class="row">' + chip('neutral', o.scope) + (myDept() ? '' : deptChip(oDept(o)));
+    if (o.st === 'interview') h += chip(late ? 'crit' : 'info', (late ? 'Overdue · ' : 'Waiting ') + plural(S.day - o.iv, 'day'));
+    else if (o.st === 'held') h += deadlineChip(o);
+    else if (o.st === 'accepted') h += chip('ok', 'Since ' + fmt(o.pd));
+    h += '</div>';
+    if (o.notes) h += '<p class="bc-note">Note: ' + esc(o.notes) + '</p>';
+    if (s) h += '<button type="button" class="link bc-stu" data-a="openStudent" data-id="' + s.id + '" data-k="bc-stu-' + o.id + '">' + avatar(s.name) + esc(s.name) + '</button>';
+    if (o.st === 'open') {
+      var el = assignCandidates(o).all;
+      h += el.length ? '<div class="fld">' + assignSelect(o) + '</div><div class="actions"><button class="btn small primary" data-a="assign" data-id="' + o.id + '" data-k="as-' + o.id + '">Assign</button></div>' : '<p class="bc-note">No eligible student right now.</p>';
+    } else if (o.st === 'interview') {
+      h += '<div class="actions"><button class="btn small primary" data-a="logOffer" data-id="' + o.id + '" data-k="lo-' + o.id + '">Company accepted</button><button class="btn small" data-a="logReject" data-id="' + o.id + '" data-k="lr-' + o.id + '">Rejected</button></div>';
+      if (late) h += '<div class="actions">' + (o.rem.indexOf(S.day) !== -1 ? chip('neutral', 'Reminded today') : '<button class="btn small" data-a="remind" data-id="' + o.id + '" data-k="rm-' + o.id + '">Remind company</button>') + '</div>';
+    } else if (o.st === 'held') {
+      h += '<div class="actions">' + (DECIDE ? (remindedToday(o) ? chip('neutral', 'Reminded today') : '<button class="btn small" data-a="remindStudent" data-id="' + o.id + '" data-k="rs-' + o.id + '">Remind student</button>') : '') + (placedOffer(o.sid) ? '<button class="btn small" data-a="returnPool" data-id="' + o.id + '" data-k="rp-' + o.id + '">Return to pool</button>' : '') + '</div>';
+    }
+    return h + '</article>';
+  }
+  function repliesPage() {
+    var all = oOffers().filter(function (o) { return o.st === 'interview'; });
+    var h = pageHead('Company replies', (REPLY ? 'Companies are asked to reply within ' + REPLY + ' days of the interview. ' : '') + 'Companies do not reply in the app, so the OIP records their answer here.', REPLY ? '<button type="button" class="btn" data-a="remindAll" data-k="remall">Remind all overdue companies</button>' : '');
+    if (!all.length) return h + '<div class="empty"><h3>No replies pending</h3><p class="muted">Every interview has a logged result.</p></div>';
+    var f = S.f, rf = REPLY ? f.rstatus : 'all';
+    var list = all.filter(function (i) { var od = overdue(i); return rf === 'all' || (rf === 'overdue' ? od : !od); });
+    if (REPLY) h += '<div class="filters" role="search" aria-label="Filter company replies">' + selF('rstatus', 'Status', [['all', 'All'], ['overdue', 'Overdue'], ['waiting', 'Waiting']]) + '<button type="button" class="btn small" data-a="clearF" data-k="clr">Clear filters</button></div>';
+    h += countLine(list.length, all.length, 'interviews');
+    if (!list.length) return h + '<div class="empty"><h3>No interviews match</h3><p class="muted">Change or clear the filter.</p></div>';
+    var rows = list.map(function (i) {
+      var w = S.day - i.iv, od = overdue(i);
+      return '<tr>' + td('Student', '<span class="who-cell">' + avatar(student(i.sid).name) + '<strong>' + esc(student(i.sid).name) + '</strong></span>') + td('Company', esc(i.company) + '<br><span class="muted">' + esc(i.role) + '</span>') + td('Matched', fmt(i.iv)) + td('Waiting', plural(w, 'day'), 'num') + '<td data-label="Status">' + (od ? chip('crit', 'Overdue') : chip('info', 'Waiting')) + (i.rem.length ? '<br><span class="muted">Reminded ' + plural(i.rem.length, 'time') + ', last ' + fmt(i.rem[i.rem.length - 1]) + '</span>' : '') + '</td><td data-label="Answer"><div class="actions"><button class="btn small primary" data-a="logOffer" data-id="' + i.id + '" data-k="lo-' + i.id + '">Company accepted</button><button class="btn small" data-a="logReject" data-id="' + i.id + '" data-k="lr-' + i.id + '">Company rejected</button>' + (REPLY ? '<button class="btn small" data-a="remind" data-id="' + i.id + '" data-k="rm-' + i.id + '">' + (i.rem.length ? 'Remind again' : 'Remind company') + '</button>' : '') + '</div></td></tr>';
+    }).join('');
+    var foot = (DECIDE ? 'When a company accepts, the student’s ' + DECIDE + '-day decision window starts.' : '') + (CFG.priorityQueue ? ' A rejection moves the student up the queue and returns the opportunity to the pool.' : ' A rejection returns the opportunity to the pool.');
+    return h + '<div class="tablewrap" tabindex="0" role="region" aria-label="Company replies table"><table><caption class="sr-only">Interviews waiting for a company reply</caption><thead><tr><th>Student</th><th>Company and role</th><th>Matched</th><th class="num">Waiting</th><th>Status</th><th>Record the company’s answer</th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="muted">' + foot + '</p>';
+  }
+  /* ---------- single opportunity page (OIP and student) ---------- */
+  function offerLink(o) { return '<button type="button" class="link inline" data-a="openOffer" data-id="' + o.id + '" data-k="oo-' + o.id + '">' + esc(o.company) + '</button>'; }
+  var STAGE = { open: ['warn', 'Open'], interview: ['info', 'Interviewing'], held: ['info', 'Offer made'], accepted: ['ok', 'Placed'] };
+  function studentCanSee(o) { var me = student(S.me); return oDept(o) === sDept(me) && (o.st === 'open' || o.sid === me.id); }
+  function offerPage(id) {
+    var o = offer(id), isOip = S.view === 'oip';
+    if (!o || (isOip ? !canSeeO(o) : !studentCanSee(o))) return noAccess('This opportunity isn’t available', isOip ? 'It belongs to another department, or it no longer exists.' : 'It may have been given to another student, or it belongs to another department.');
+    var s = o.sid ? student(o.sid) : null, dk = oDept(o), st = STAGE[o.st];
+    var same = S.offers.filter(function (x) { return x.company === o.company && x.role === o.role; });
+    var h = '<section class="panel" aria-labelledby="od-h"><div class="sum-top">' + avatar(o.company, true, true) + '<div class="sum-txt"><span class="kicker">Opportunity</span><h1 id="od-h">' + esc(o.company) + '</h1><p class="muted">' + esc(o.role) + '</p></div><div class="row">' + chip(st[0], st[1]) + chip('neutral', o.scope) + deptChip(dk) + '</div></div></section>';
+    var facts = [['Company', esc(o.company)], ['Role', esc(o.role)], ['Field', esc(o.scope)], ['Department', esc(DEPTS[dk].name)], ['Stage', st[1]], ['Openings', plural(same.length, 'opening') + ' for this role'], ['Added', o.added != null ? fmtFull(o.added) : 'Before the demo period']];
+    if (o.st === 'interview') facts.push(['Interview', 'Matched ' + fmt(o.iv) + ' · waiting ' + plural(S.day - o.iv, 'day') + (overdue(o) ? ' (overdue)' : '')]);
+    if (o.st === 'held' && DECIDE) facts.push(['Decide by', fmtFull(o.at + DECIDE)]);
+    if (o.st === 'accepted') facts.push(['Placed since', fmtFull(o.pd)]);
+    if (isOip && o.notes) facts.push(['OIP notes', esc(o.notes)]);
+    var left = '<section class="panel" aria-labelledby="od-d"><h2 id="od-d">Details</h2><dl class="facts">' + facts.map(function (f) { return '<dt>' + f[0] + '</dt><dd>' + f[1] + '</dd>'; }).join('') + '</dl></section>';
+    var right;
+    if (isOip) {
+      right = '<section class="panel" aria-labelledby="od-s"><h2 id="od-s">' + (o.st === 'open' ? 'Assign a student' : 'Student') + '</h2>';
+      if (s) right += '<div><button type="button" class="link bc-stu" data-a="openStudent" data-id="' + s.id + '" data-k="od-stu">' + avatar(s.name) + esc(s.name) + '</button><p class="muted">' + esc(s.major) + '</p></div>';
+      var rp = '<button class="btn small" data-a="returnPool" data-id="' + o.id + '" data-k="rp-' + o.id + '">Return to pool</button>';
+      if (o.st === 'open') {
+        var el = assignCandidates(o).all;
+        right += el.length ? '<div class="fld">' + assignSelect(o, true) + '</div><div class="actions"><button class="btn small primary" data-a="assign" data-id="' + o.id + '" data-k="as-' + o.id + '">Assign</button></div><p class="muted">The queue is listed first. You can also pick any other student in this department' + (CAP ? ' who holds fewer than ' + CAP + ' opportunities' : '') + ' and is not placed.</p>' : '<p class="muted">No eligible student right now.</p>';
+      } else if (o.st === 'interview') {
+        var late = overdue(o);
+        right += '<div class="row">' + chip(late ? 'crit' : 'info', (late ? 'Overdue · ' : 'Waiting ') + plural(S.day - o.iv, 'day')) + '</div><div class="actions"><button class="btn small primary" data-a="logOffer" data-id="' + o.id + '" data-k="lo-' + o.id + '">Company accepted</button><button class="btn small" data-a="logReject" data-id="' + o.id + '" data-k="lr-' + o.id + '">Company rejected</button>' + (REPLY ? (o.rem.indexOf(S.day) !== -1 ? chip('neutral', 'Reminded today') : '<button class="btn small" data-a="remind" data-id="' + o.id + '" data-k="rm-' + o.id + '">Remind company</button>') : '') + rp + '</div>';
+      } else if (o.st === 'held') {
+        right += '<div class="row">' + deadlineChip(o) + '</div><div class="actions">' + (DECIDE ? (remindedToday(o) ? chip('neutral', 'Reminded today') : '<button class="btn small" data-a="remindStudent" data-id="' + o.id + '" data-k="rs-' + o.id + '">Remind student</button>') : '') + rp + '</div>';
+      } else {
+        var wk = weekOf(o);
+        right += '<div class="row">' + (reportFor(o.sid, wk) ? chip('ok', 'Week ' + wk + ' report received') : chip('warn', 'Week ' + wk + ' report not in yet')) + '</div><div class="actions">' + abtn('copyLink', o.id, 'Copy report link', 'od-cl') + abtn('openReport', o.id, 'Open company screen (demo)', 'od-or') + '</div>';
+      }
+      right += '</section>';
+    } else {
+      var me = student(S.me);
+      right = '<section class="stack" aria-label="Your status">';
+      if (o.st === 'held') right += offerCard(o);
+      else if (o.st === 'interview') right += waitCard(o);
+      else if (o.st === 'accepted') right += '<div class="success"><strong>You are placed here</strong><span>Since ' + fmtFull(o.pd) + '.</span></div>';
+      else {
+        var m = me.scope.indexOf(o.scope) !== -1, idx = eligible(o).indexOf(me);
+        right += '<div class="panel"><h2>Your status</h2><div class="row">' + (!m ? chip('neutral', 'Outside your scope') : (CFG.priorityQueue ? (idx >= 0 ? chip('ok', 'You are #' + (idx + 1) + ' in line') : chip('warn', 'You hold the maximum right now')) : chip('ok', 'In your scope'))) + '</div><p class="muted">You can’t claim this yourself. The OIP matches open opportunities to students' + (CFG.priorityQueue ? ' in queue order' : '') + '.' + (!m ? ' Add ' + esc(o.scope) + ' to your preferred scope if you would accept it.' : '') + '</p></div>';
+      }
+      right += '</section>';
+    }
+    var hist = [];
+    S.students.forEach(function (x) {
+      if (isOip ? !canSeeS(x) : x.id !== S.me) return;
+      (S.log[x.id] || []).forEach(function (e) { if (e.company === o.company && e.role === o.role && (isOip || e.type !== 'report')) hist.push({ e: e, s: x }); });
+    });
+    hist.sort(function (a, b) { return b.e.day - a.e.day; });
+    var hh = '<section class="panel" aria-labelledby="od-hist"><h2 id="od-hist">History of this opportunity</h2>' + (hist.length ? '<ul class="notes log timeline">' + hist.map(function (x) { return '<li><time>' + fmtFull(x.e.day) + '</time><span class="row">' + chip(EV[x.e.type][0], EV[x.e.type][1]) + '</span><span>' + (isOip ? '<strong>' + esc(x.s.name) + ':</strong> ' : '') + esc(evText(x.e)) + '</span></li>'; }).join('') + '</ul>' : '<p class="muted">No activity yet. It is waiting in the open pool.</p>') + '</section>';
+    return h + '<div class="od-grid">' + left + right + '</div>' + hh;
+  }
+  function oipPage() {
+    if (!OIP_NAV.some(function (t) { return t[0] === S.tab; })) S.tab = 'overview';
+    if (S.offer) return offerPage(S.offer);
+    if (S.tab === 'students' && S.detail) return student(S.detail) && canSeeS(student(S.detail)) ? studentDetail(S.detail) : noAccess('You don’t have access to this student', 'This student belongs to another department. Coordinators only see students in their own department.');
+    return { overview: overviewPage, students: studentsPage, offers: offersPage, replies: repliesPage, reports: reportsPage }[S.tab]();
+  }
+
+  /* ---------- employer weekly report screen (V2 §3.3) ---------- */
+  function reportOffer() { return S.offers.filter(function (o) { return o.st === 'accepted' && o.token && o.token === S.token; })[0]; }
+  function radios(name, opts, cur) {
+    return '<div class="choices">' + opts.map(function (o, i) {
+      var v = Array.isArray(o) ? String(o[0]) : o, lab = Array.isArray(o) ? o[0] + ' · ' + o[1] : o;
+      return '<label><input type="radio" name="rd-' + name + '" value="' + esc(v) + '" data-d="' + name + '" data-k="rd-' + name + '-' + i + '"' + (String(cur) === v ? ' checked' : '') + '>' + esc(lab) + '</label>';
+    }).join('') + '</div>';
+  }
+  function reportView() {
+    var o = reportOffer();
+    if (!o) return '<div class="panel"><h2>This report link is not valid</h2><p class="muted">The link may be mistyped, or the placement it belongs to has ended. Please contact the university’s Office of Industry Partnerships for a new link.</p></div>';
+    var s = student(o.sid), wk = weekOf(o), start = o.pd + (wk - 1) * 7, done = reportFor(s.id, wk), d = S.draft;
+    var h = pageHead('Weekly report for ' + s.name, esc(o.role) + ' · Week ' + wk + ' of the placement (' + fmt(start) + ' to ' + fmt(start + 6) + ')', '', esc(o.company) + ' · report for the university’s placement office');
+    if (done) {
+      h += '<div class="success" role="group" aria-label="Report sent" tabindex="-1" data-k="rep-done"><strong>Week ' + wk + ' report sent</strong><span>Sent on ' + fmtFull(done.day) + '. The OIP can see it now. The next report is due from ' + fmt(start + 7) + '.</span></div>';
+    } else {
+      h += '<div class="panel">';
+      if (S.err) h += '<p class="err" role="alert">' + esc(S.err) + '</p>';
+      h += '<fieldset><legend>Attendance this week <span class="req" aria-hidden="true">*</span></legend>' + radios('att', ATTEND, d.att) + '</fieldset>';
+      h += '<fieldset><legend>Tasks completed <span class="req" aria-hidden="true">*</span></legend>' + radios('tasks', TASKS, d.tasks) + '</fieldset>';
+      h += '<fieldset><legend>Overall rating this week <span class="req" aria-hidden="true">*</span></legend>' + radios('rating', RATINGS, d.rating) + '</fieldset>';
+      h += '<div class="fld"><label for="rd-note">Note for the OIP (optional)</label><textarea id="rd-note" data-d="note" data-k="rd-note" maxlength="500">' + esc(d.note || '') + '</textarea></div>';
+      h += '<div class="actions"><button type="button" class="btn primary" data-a="submitReport" data-k="rep-send">Send week ' + wk + ' report</button></div></div>';
+    }
+    var past = (S.reports[s.id] || []).filter(function (r) { return r.week !== wk; });
+    if (past.length) h += '<div class="panel"><h2>Earlier reports you sent</h2><ul class="notes">' + past.map(function (r) { return '<li><time>Week ' + r.week + ' · ' + fmtFull(r.day) + '</time>' + esc(r.attendance + ' · ' + r.tasks + ' · rating ' + r.rating + ' of 5') + '</li>'; }).join('') + '</ul></div>';
+    h += '<p class="muted">This page is only for the weekly report on this student. It does not let you post offers or see other students.</p>';
+    return h;
+  }
+
+  var DL = null;
+  function csvCell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function csv(rows) { return '﻿' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n'); }
+  function filteredStudents() {
+    var f = S.f, term = f.q.trim().toLowerCase();
+    return oStudents().slice().sort(function (a, b) { return CFG.priorityQueue ? ((b.rej - a.rej) || a.name.localeCompare(b.name)) : a.name.localeCompare(b.name); }).filter(function (s) {
+      var st = stats(s.id), state = placedOffer(s.id) ? 'placed' : (active(s.id).length ? 'holding' : 'searching');
+      if (term && (s.name + ' ' + s.major).toLowerCase().indexOf(term) === -1) return false;
+      if (f.status !== 'all' && state !== f.status) return false;
+      if (f.scope !== 'all' && s.scope.indexOf(f.scope) === -1) return false;
+      if (f.hist === 'missed' && !st.missed) return false;
+      if (f.hist === 'declined' && !st.declined) return false;
+      if (f.hist === 'rejected' && !st.rejected) return false;
+      return true;
+    });
+  }
+  function studentsCsv() {
+    var q = queue(), rows = [['Student', 'Major', 'Preferred scope', 'In progress', 'Status', 'Queue position', 'Offers received', 'Taken', 'Declined', 'Missed', 'Rejected by companies']];
+    filteredStudents().forEach(function (s) {
+      var st = stats(s.id), qi = qPos(s), state = placedOffer(s.id) ? 'Placed' : (held(s.id).length ? 'Holding offers' : (waiting(s.id).length ? 'Interviewing' : 'Searching'));
+      rows.push([s.name, s.major, s.scope.join('; '), active(s.id).length, state, !CFG.priorityQueue ? '' : (qi === -1 ? 'Not in queue' : qi + 1), st.offered, st.taken, st.declined, st.missed, st.rejected]);
+    });
+    return csv(rows);
+  }
+  function logCsv(sid) {
+    var rows = [['Date', 'Event', 'Company', 'Role', 'Detail']];
+    S.log[sid].forEach(function (e) { rows.push([fmtFull(e.day), EV[e.type][1], e.company, e.role, evText(e)]); });
+    return csv(rows);
+  }
+  /* export: inside Claude's preview it uses the preview's save dialog; in a normal browser it downloads the CSV file */
+  function exportCsv(name, data) {
+    if (DL) {
+      DL.save({ filename: name, data: data }).then(function () { toast('Saved ' + name + '.'); }).catch(function (err) {
+        toast(err && err.code === 'declined' ? 'Export cancelled.' : 'Export could not be saved here.');
+      });
+      return;
+    }
+    try {
+      var blob = new Blob([data], { type: 'text/csv;charset=utf-8' }), url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      toast('Downloaded ' + name + '. It opens in Excel or Google Sheets.');
+    } catch (e) { toast('Export could not be saved in this browser.'); }
+  }
+  function fileTag() { return myDept() ? '-' + DEPTS[myDept()].short.toLowerCase().replace(/\s+/g, '-') : ''; }
+  function filteredOffers() {
+    var f = S.f, term = f.oq.trim().toLowerCase();
+    return oOffers().filter(function (o) { return (f.ostatus === 'all' || (f.ostatus === 'expiring' ? expiring(o) : o.st === f.ostatus)) && (f.oscope === 'all' || o.scope === f.oscope) && (!term || (o.company + ' ' + o.role).toLowerCase().indexOf(term) !== -1); });
+  }
+  function offersCsv() {
+    var rows = [['Company', 'Role', 'Field', 'Department', 'Stage', 'Student', 'Matched on', 'Days waiting', 'Decide by', 'Placed since', 'Notes']];
+    filteredOffers().forEach(function (o) {
+      var s = o.sid ? student(o.sid) : null;
+      rows.push([o.company, o.role, o.scope, DEPTS[oDept(o)].name, STAGE[o.st][1], s ? s.name : '', o.st === 'interview' ? fmtFull(o.iv) : '', o.st === 'interview' ? S.day - o.iv : '', o.st === 'held' && DECIDE ? fmtFull(o.at + DECIDE) : '', o.st === 'accepted' ? fmtFull(o.pd) : '', o.notes || '']);
+    });
+    return csv(rows);
+  }
+  function reportsCsv() {
+    var rows = [['Student', 'Company', 'Role', 'Week', 'Sent on', 'Attendance', 'Tasks completed', 'Rating (1-5)', 'Note']];
+    oStudents().forEach(function (s) {
+      var po = S.offers.filter(function (o) { return o.sid === s.id && o.st === 'accepted'; })[0];
+      (S.reports[s.id] || []).slice().reverse().forEach(function (r) { rows.push([s.name, po ? po.company : '', po ? po.role : '', r.week, fmtFull(r.day), r.attendance, r.tasks, r.rating, r.note || '']); });
+    });
+    return csv(rows);
+  }
+  try { if (window.claude && window.claude.use) window.claude.use('downloads').then(function (d) { if (d) { DL = d; render(); } }).catch(function () {}); } catch (e) {}
+
+  /* ---------- shell ---------- */
+  var LOGO = '<svg class="logo" viewBox="0 0 160 124" role="img" aria-label="Track My Place logo"><path class="cap-base" d="M26 66V96C26 112 118 112 118 96V66L72 86Z"/><polygon class="cap-top" points="72,6 144,40 72,74 0,40"/><path d="M130 46V92" stroke="#F5A623" stroke-width="5" stroke-linecap="round"/><circle cx="130" cy="100" r="11" fill="#F5A623"/><path class="tick" d="M125 100L129 104L136 95" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function brand(sub, proto) { return '<div class="brand">' + LOGO + '<div class="txt"><span class="name">Track My <span class="p2">Place</span></span><small>' + sub + '</small>' + (proto ? '<span class="proto-line">Prototype V2 · demo data, not an official HTU system</span>' : '') + '</div></div>'; }
+  function themeIconBtn() { var d = isDark(); return '<button type="button" class="btn icon" data-a="theme" data-k="theme" aria-label="Switch to ' + (d ? 'light' : 'dark') + ' mode" title="Switch to ' + (d ? 'light' : 'dark') + ' mode">' + icon(d ? 'sun' : 'moon') + '</button>'; }
+  /* sidebar search: jump straight to any student or company */
+  function globalSearch() {
+    var q = S.gq.trim().toLowerCase();
+    var h = '<div class="gsearch" role="search"><label for="gsearch" class="sr-only">Search students or companies</label><input id="gsearch" type="search" data-k="gsearch" placeholder="Search students or companies" autocomplete="off" value="' + esc(S.gq) + '">';
+    if (q) {
+      var ss = oStudents().filter(function (s) { return (s.name + ' ' + s.major).toLowerCase().indexOf(q) !== -1; }).slice(0, 5);
+      var cos = [];
+      oOffers().forEach(function (o) { if (o.company.toLowerCase().indexOf(q) !== -1 && cos.indexOf(o.company) === -1) cos.push(o.company); });
+      cos = cos.slice(0, 4);
+      if (!ss.length && !cos.length) h += '<p class="gres-none" role="status">No matches.</p>';
+      else h += '<ul class="gres" aria-label="Search results">' + ss.map(function (s) {
+        return '<li><button type="button" data-a="openStudent" data-id="' + s.id + '" data-k="gr-s-' + s.id + '">' + avatar(s.name) + '<span>' + esc(s.name) + '<small>Student · ' + esc(s.major) + '</small></span></button></li>';
+      }).join('') + cos.map(function (c, i) {
+        var n = oOffers().filter(function (o) { return o.company === c; }).length;
+        return '<li><button type="button" data-a="goCompany" data-c="' + esc(c) + '" data-k="gr-c-' + i + '">' + avatar(c, true) + '<span>' + esc(c) + '<small>Company · ' + plural(n, 'opportunity') + '</small></span></button></li>';
+      }).join('') + '</ul>';
+    }
+    return h + '</div>';
+  }
+  /* two-row top bar: brand + slogan and tools on row 1, page tabs on row 2 */
+  function topbar() {
+    var oip = S.view === 'oip', items, act, key, d = myDept();
+    if (oip) { items = oipNavItems(); act = 'tab'; key = 'tab-'; }
+    else { items = studentNav(student(S.me)); act = 'stab'; key = 'st-'; }
+    var cur = oip ? (S.detail ? 'students' : S.tab) : (S.offer ? '' : S.stab);
+    var who = oip ? { n: oipLabel(S.auth), s: d ? 'Office of Industry Partnerships' : 'Office of Industry Partnerships · all departments', av: d ? DEPTS[d].short + ' Coordinator' : 'OIP Manager' }
+      : { n: student(S.me).name, s: 'Student · ' + student(S.me).major, av: student(S.me).name };
+    var cur2 = S.auth.role === 'oip' ? 'oip' + (d ? ':' + d : '') : String(S.me);
+    var short = oip ? (d ? DEPTS[d].short + ' coordinator' : 'OIP manager') : who.n;
+    var h = '<header class="topbar"><div class="tb-row">' + brand(SLOGAN[oip ? 'oip' : 'student'], true);
+    h += '<details class="demo tb-demo"' + (S.demoOpen ? ' open' : '') + '><summary>' + icon('play') + 'Demo · <span class="mono">' + fmt(S.day) + '</span></summary><div class="demo-body">';
+    h += '<label for="demoAs">Switch account</label><select id="demoAs" data-k="demoAs"><option value="oip"' + (cur2 === 'oip' ? ' selected' : '') + '>OIP manager</option>' + DEPT_KEYS.map(function (k) { return '<option value="oip:' + k + '"' + (cur2 === 'oip:' + k ? ' selected' : '') + '>' + esc(DEPTS[k].short) + ' coordinator</option>'; }).join('') + S.students.map(function (x) { return '<option value="' + x.id + '"' + (cur2 === String(x.id) && !oip ? ' selected' : '') + '>' + esc(x.name) + ' (student)</option>'; }).join('') + '</select>';
+    h += '<button class="btn small" data-a="adv" data-n="1" data-k="adv1">Move forward 1 day</button><button class="btn small" data-a="adv" data-n="7" data-k="adv7">Move forward 7 days</button><button class="btn small" data-a="reset" data-k="reset">Reset demo data</button><a class="side-link" href="guide.html">How-to guide</a></div></details>';
+    h += '<div class="tb-tools">' + themeIconBtn();
+    h += '<details class="profile"' + (S.profOpen ? ' open' : '') + '><summary data-k="profile" aria-label="Account: ' + esc(who.n) + '">' + avatar(who.av) + '<span>' + esc(short) + '</span>' + icon('chev') + '</summary>';
+    h += '<div class="pmenu"><div class="who">' + avatar(who.av) + '<div><strong>' + esc(who.n) + '</strong><small>' + esc(who.s) + '</small></div></div><button type="button" class="btn small" data-a="logout" data-k="logout">Sign out</button></div></details></div></div>';
+    h += '<div class="tb-navrow"><nav class="tb-nav" aria-label="Main">' + items.map(function (t) {
+      return '<button type="button" data-a="' + act + '" data-t="' + t[0] + '" data-k="' + key + t[0] + '"' + (cur === t[0] ? ' aria-current="page"' : '') + '>' + icon(t[0]) + '<span>' + esc(t[1]) + '</span>' + (t[2] || '') + '</button>';
+    }).join('') + '</nav>' + (oip ? globalSearch() : '') + '</div></header>';
+    return h;
+  }
+  function render(focusKey) {
+    var h;
+    if (S.auth && S.view !== 'report') { S.view = S.auth.role; if (S.auth.role === 'student') S.me = S.auth.sid; }
+    if (S.view !== 'report' && !S.auth) {
+      h = loginView();
+    } else if (S.view === 'report') {
+      h = '<div class="solo"><header class="solo-head">' + brand('Weekly placement report') + '<div class="actions">' + themeBtn() + '<button type="button" class="btn small" data-a="leaveReport" data-k="leave">← Back to the OIP view (demo only)</button></div></header>';
+      h += '<main id="main" tabindex="-1" class="stack">' + reportView() + '</main></div>';
+    } else {
+      trackNav();
+      var page = S.view === 'oip' ? oipPage() : studentPage();
+      h = '<div class="shell">' + topbar() + '<div class="main"><div class="main-inner" style="padding-top:20px">';
+      h += '<main id="main" tabindex="-1" class="stack" data-k="main">' + backBtn() + page + '</main></div></div></div>';
+      if (S.view === 'oip' && S.drawer === 'add') h += addDrawer();
+    }
+    app.innerHTML = h;
+    save();
+    var key = S.focus || focusKey;
+    S.focus = null;
+    if (key) {
+      var el = app.querySelector('[data-k="' + key.replace(/"/g, '') + '"]');
+      if (el) { el.focus({ preventScroll: key === 'main' }); if (key === 'main') window.scrollTo(0, 0); if (el.type === 'search' && el.setSelectionRange) { var L = el.value.length; el.setSelectionRange(L, L); } }
+    }
+  }
+
+  function saveDraft(t) {
+    var d = t.dataset && t.dataset.d;
+    if (!d) return false;
+    if (t.type === 'radio' && !t.checked) return true;
+    S.draft[d] = t.value;
+    return true;
+  }
+  app.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-a]');
+    if (el && app.contains(el)) doAction(el.dataset.a, el);
+  });
+  app.addEventListener('change', function (e) {
+    if (saveDraft(e.target)) return;
+    if (e.target.id === 'demoAs') { var v = e.target.value; if (v.indexOf('oip') === 0) signIn('oip', null, v.split(':')[1] || null); else signIn('student', Number(v)); S.focus = null; render('demoAs'); }
+    else if (e.target.dataset.f && e.target.type !== 'search') { S.f[e.target.dataset.f] = e.target.value; render(e.target.dataset.k); }
+  });
+  app.addEventListener('input', function (e) {
+    if (saveDraft(e.target)) return;
+    if (e.target.id === 'gsearch') { S.gq = e.target.value; render('gsearch'); return; }
+    if (e.target.dataset.f && e.target.type === 'search') { S.f[e.target.dataset.f] = e.target.value; render(e.target.dataset.k); }
+  });
+  app.addEventListener('submit', function (e) { if (e.target.id === 'loginForm') { e.preventDefault(); doAction('login', document.querySelector('[data-k="l-submit"]')); } });
+  app.addEventListener('toggle', function (e) {
+    if (!e.target.classList) return;
+    if (e.target.classList.contains('demo')) S.demoOpen = e.target.open;
+    if (e.target.classList.contains('profile')) S.profOpen = e.target.open;
+  }, true);
+  /* clicking anywhere else closes the profile and demo menus */
+  document.addEventListener('click', function (e) {
+    ['profile', 'demo'].forEach(function (c) {
+      var d = app.querySelector('details.' + c + '[open]');
+      if (d && !d.contains(e.target)) { d.open = false; if (c === 'profile') S.profOpen = false; else S.demoOpen = false; }
+    });
+  });
+  document.addEventListener('keydown', function (e) {
+    var dr = app.querySelector('.drawer');
+    if (e.key === 'Tab' && dr) {
+      var fs = dr.querySelectorAll('button, input, select, textarea'), first = fs[0], last = fs[fs.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      return;
+    }
+    if (e.key !== 'Escape') return;
+    if (S.drawer) { closeDrawer(); render(); }
+    else if (S.confirm) { S.focus = 'ask-' + S.confirm.id; S.confirm = null; render(); }
+  });
+  window.addEventListener('hashchange', function () {
+    var r = route();
+    if (!r) return;
+    S.confirm = null; S.err = null; S.draft = {};
+    applyRoute(r);
+    render(S.focus ? null : 'main');
+  });
+  render();
+})();
+</script>
