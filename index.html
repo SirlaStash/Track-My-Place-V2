@@ -723,7 +723,7 @@ legend { font-weight: 600; font-size: 0.9rem; padding: 0; margin-bottom: 6px; }
     h += '<div class="divider">or use a demo account</div><div class="demo-acc">';
     h += '<button type="button" class="btn" data-a="demoLogin" data-role="oip" data-k="dl-oip">' + avatar('OIP Manager') + '<span>OIP manager<small>Sees all departments</small></span></button>';
     DEPT_KEYS.forEach(function (k) { h += '<button type="button" class="btn" data-a="demoLogin" data-role="oip" data-dept="' + k + '" data-k="dl-' + k + '">' + avatar(DEPTS[k].short + ' Coordinator') + '<span>' + esc(DEPTS[k].name) + ' coordinator<small>Sees only ' + esc(DEPTS[k].name) + '</small></span></button>'; });
-    [1, 7, 9].forEach(function (id) { var s = student(id); h += '<button type="button" class="btn" data-a="demoLogin" data-role="student" data-id="' + id + '" data-k="dl-s' + id + '">' + avatar(s.name) + '<span>' + esc(s.name) + '<small>Student · ' + esc(s.major) + '</small></span></button>'; });
+    [1, 8, 3, 9].forEach(function (id) { var s = student(id); h += '<button type="button" class="btn" data-a="demoLogin" data-role="student" data-id="' + id + '" data-k="dl-s' + id + '">' + avatar(s.name) + '<span>' + esc(s.name) + '<small>Student · ' + esc(s.major) + ' · ' + stageText(s) + '</small></span></button>'; });
     h += '</div><p class="login-note">Prototype: sign-in is not checked. Any email and password will work. Please don’t use your real password. Nothing you type here is saved or sent.</p></main></div>';
     return h;
   }
@@ -986,10 +986,22 @@ legend { font-weight: 600; font-size: 0.9rem; padding: 0; margin-bottom: 6px; }
     return h;
   }
   /* the student's current interviews: each opens on the normal offer page */
+  function stageText(s) {
+    if (placedOffer(s.id)) return 'placed';
+    var h = held(s.id).length, w = waiting(s.id).length;
+    if (h && w) return 'interviewing + offer to decide';
+    if (h) return 'deciding on ' + plural(h, 'offer');
+    if (w) return 'interviewing';
+    return 'searching';
+  }
   function interviewsPage(s) {
     var ws = waiting(s.id).slice().sort(function (a, b) { return a.iv - b.iv; });
     var h = pageHead('Interviews', 'Opportunities the OIP matched you with. You interview, then the company replies' + (REPLY ? ' within about ' + REPLY + ' days' : '') + ' and the OIP records the answer. Select a company to see the full offer.');
-    if (!ws.length) return h + '<div class="empty"><h3>No interviews right now</h3><p class="muted">When the OIP matches you with an opportunity, it shows up here.</p></div>';
+    if (!ws.length) {
+      var hs = held(s.id);
+      if (hs.length) return h + '<div class="empty"><h3>No interviews waiting for a reply</h3><p class="muted">Your ' + (hs.length === 1 ? 'company has' : 'companies have') + ' already replied: you have ' + plural(hs.length, 'offer') + ' to decide on.</p><div class="actions"><button type="button" class="btn small primary" data-a="stab" data-t="home" data-k="iv-home">See your offers on Home</button></div></div>';
+      return h + '<div class="empty"><h3>No interviews right now</h3><p class="muted">When the OIP matches you with an opportunity, it shows up here.</p><div class="actions"><button type="button" class="btn small" data-a="stab" data-t="pool" data-k="iv-pool">See open opportunities</button></div></div>';
+    }
     return h + '<div class="stack">' + ws.map(waitCard).join('') + '</div>';
   }
   function poolPage(s) {
