@@ -1466,7 +1466,8 @@ legend { font-weight: 600; font-size: 0.9rem; padding: 0; margin-bottom: 6px; }
     });
     hist.sort(function (a, b) { return b.e.day - a.e.day; });
     var hh = '<section class="panel" aria-labelledby="od-hist"><h2 id="od-hist">History of this opportunity</h2>' + (hist.length ? '<ul class="notes log timeline">' + hist.map(function (x) { return '<li><time>' + fmtFull(x.e.day) + '</time><span class="row">' + chip(EV[x.e.type][0], EV[x.e.type][1]) + '</span><span>' + (isOip ? '<strong>' + esc(x.s.name) + ':</strong> ' : '') + esc(evText(x.e)) + '</span></li>'; }).join('') + '</ul>' : '<p class="muted">No activity yet. It is waiting in the open pool.</p>') + '</section>';
-    return h + '<div class="od-grid">' + left + right + '</div>' + hh;
+    /* the opportunity's history is for OIP staff only (coordinators and the manager), never students */
+    return h + '<div class="od-grid">' + left + right + '</div>' + (isOip ? hh : '');
   }
   function oipPage() {
     if (!OIP_NAV.some(function (t) { return t[0] === S.tab; })) S.tab = 'overview';
