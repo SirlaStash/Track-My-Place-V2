@@ -195,6 +195,8 @@ button.tile .l::after { content: " \2192"; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
 .fld { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .link.inline { min-height: 0; padding: 0; font-weight: 700; }
+.demo-link { color: var(--accent-text); text-decoration: underline dotted; text-underline-offset: 3px; cursor: default; }
+.demo-link small { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--surface-2); border-radius: 4px; padding: 0 5px; margin-left: 2px; text-decoration: none; display: inline-block; }
 .link { font: inherit; font-weight: 700; color: var(--accent-text); background: none; border: 0; padding: 6px 0; min-height: 44px; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 0.92rem; }
@@ -703,7 +705,9 @@ legend { font-weight: 600; font-size: 0.9rem; padding: 0; margin-bottom: 6px; }
     toast('Moved forward ' + plural(n, 'day') + '. ' + (released ? plural(released, 'offer') + ' released after the deadline. ' : 'No offers expired. ') + (reminded ? plural(reminded, 'reminder') + ' sent to students.' : ''));
   }
   function isUrl(u) { return /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(u); }
-  function extLink(u, label) { return isUrl(u) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + ' \u2197<span class="sr-only"> (opens in a new tab)</span></a>' : ''; }
+  /* demo data uses reserved example.com addresses: show those as non-clickable demo links; real links open in a new tab */
+  function isDemoUrl(u) { return /^https?:\/\/(www\.)?example\.com(\/|$)/i.test(u); }
+  function extLink(u, label) { if (isUrl(u) && isDemoUrl(u)) return '<span class="demo-link" title="Demo link. In the real system, the OIP pastes the company’s real link here.">' + esc(label) + ' <small>demo</small></span>'; return isUrl(u) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + ' \u2197<span class="sr-only"> (opens in a new tab)</span></a>' : ''; }
   /* a student found a placement outside the university: the OIP records it, the student becomes placed */
   function saveExternal(sid) {
     var s = student(sid), d = S.draft, co = (d.ecompany || '').trim(), role = (d.erole || '').trim(), start = (d.estart || '').trim(), nt = (d.enote || '').trim();
